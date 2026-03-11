@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -14,5 +16,44 @@ class WorkoutCreate(WorkoutBase):
 
 class WorkoutRead(WorkoutBase):
     id: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class WorkoutSetBase(BaseModel):
+    session_id: int
+    timestamp: datetime | None = None
+    exercise_name: str = Field(..., min_length=1, max_length=120)
+    set_number: int = Field(..., ge=1)
+    weight: float | None = Field(default=None, ge=0)
+    weight_unit: str | None = Field(default=None, max_length=16)
+    target_reps: int | None = Field(default=None, ge=0)
+    actual_reps: int | None = Field(default=None, ge=0)
+    created_from_text: bool = False
+
+
+class WorkoutSetCreate(WorkoutSetBase):
+    pass
+
+
+class WorkoutSetRead(WorkoutSetBase):
+    id: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class WorkoutSessionBase(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    notes: str | None = None
+
+
+class WorkoutSessionCreate(WorkoutSessionBase):
+    pass
+
+
+class WorkoutSessionRead(WorkoutSessionBase):
+    id: int
+    created_at: datetime
+    sets: list[WorkoutSetRead] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
