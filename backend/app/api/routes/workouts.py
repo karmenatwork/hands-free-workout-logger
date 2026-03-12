@@ -2,7 +2,13 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db
-from backend.app.schemas.workout import WorkoutCreate, WorkoutRead
+from backend.app.schemas.workout import (
+    ParseWorkoutRequest,
+    ParsedWorkoutEvent,
+    WorkoutCreate,
+    WorkoutRead,
+)
+from backend.app.services.workout_parser import parse_workout_text
 from backend.app.services.workout_service import create_workout, list_workouts
 
 router = APIRouter()
@@ -18,3 +24,8 @@ def create_workout_entry(
     payload: WorkoutCreate, db: Session = Depends(get_db)
 ) -> WorkoutRead:
     return create_workout(db, payload)
+
+
+@router.post("/parse", response_model=ParsedWorkoutEvent)
+def parse_workout(payload: ParseWorkoutRequest) -> ParsedWorkoutEvent:
+    return parse_workout_text(payload.text)

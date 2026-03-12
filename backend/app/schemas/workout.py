@@ -57,3 +57,16 @@ class WorkoutSessionRead(WorkoutSessionBase):
     sets: list[WorkoutSetRead] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ParsedWorkoutEvent(BaseModel):
+    exercise_name: str | None = None
+    weight: float | None = None
+    weight_unit: str | None = None
+    target_reps: int | None = None
+    actual_reps: int | None = None
+    event_type: str
+
+
+class ParseWorkoutRequest(BaseModel):
+    text: str = Field(..., min_length=1)
