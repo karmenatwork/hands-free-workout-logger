@@ -16,14 +16,17 @@ def test_parse_planned_set_with_pounds() -> None:
     assert result.actual_reps is None
     assert result.event_type == "planned_set"
 
-def test_parse_planned_set_with_short_format():
+
+def test_parse_planned_set_with_short_format() -> None:
     result = parse_workout_text("Bench 135 for 8")
 
-    assert result.exercise_name == "bench"
-    assert result.weight == 135
+    assert result.exercise_name == "Bench"
+    assert result.weight == 135.0
     assert result.weight_unit == "lb"
     assert result.target_reps == 8
+    assert result.actual_reps is None
     assert result.event_type == "planned_set"
+
 
 def test_parse_completed_set() -> None:
     result = parse_workout_text("Done, got 9")
