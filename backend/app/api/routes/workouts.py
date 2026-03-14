@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db
@@ -28,4 +28,21 @@ def create_workout_entry(
 
 @router.post("/parse", response_model=ParsedWorkoutEvent)
 def parse_workout(payload: ParseWorkoutRequest) -> ParsedWorkoutEvent:
-    return parse_workout_text(payload.text)
+    try:
+        parsed = parse_workout_text(payload.text)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to parse workout text.",
+        ) from exc
+
+    if parsed.event_type == "unknown":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "Unsupported workout text format. Try phrases like "
+                "'Squat 100 pounds for 10 reps' or 'Done, got 9'."
+            ),
+        )
+
+    return parsed
