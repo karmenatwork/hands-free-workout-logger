@@ -38,7 +38,7 @@ def parse_workout(payload: ParseWorkoutRequest) -> ParsedWorkoutEvent:
 
     if parsed.event_type == "unknown":
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
                 "Unsupported workout text format. Try phrases like "
                 "'Squat 100 pounds for 10 reps' or 'Done, got 9'."
