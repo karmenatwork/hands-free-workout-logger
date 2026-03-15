@@ -1,3 +1,3 @@
-from backend.app.api.routes import health, workouts
+from backend.app.api.routes import health, sessions, workouts
 
-__all__ = ["health", "workouts"]
+__all__ = ["health", "sessions", "workouts"]

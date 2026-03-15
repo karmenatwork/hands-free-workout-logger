@@ -1,0 +1,87 @@
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from backend.app.models.workout_session import WorkoutSession
+from backend.app.models.workout_set import WorkoutSet
+from backend.app.services.workout_parser import parse_workout_text
+
+
+class SessionNotFoundError(Exception):
+    pass
+
+
+class IncompleteSetNotFoundError(Exception):
+    pass
+
+
+class UnsupportedWorkoutEventError(Exception):
+    pass
+
+
+def process_session_event(db: Session, session_id: int, text: str) -> WorkoutSet:
+    session = db.get(WorkoutSession, session_id)
+    if session is None:
+        raise SessionNotFoundError
+
+    parsed = parse_workout_text(text)
+    if parsed.event_type == "unknown":
+        raise UnsupportedWorkoutEventError
+
+    if parsed.event_type == "planned_set":
+        return _create_planned_set(db, session_id, parsed)
+
+    if parsed.event_type == "set_result":
+        return _complete_most_recent_set(db, session_id, parsed.actual_reps)
+
+    raise UnsupportedWorkoutEventError
+
+
+def _create_planned_set(db: Session, session_id: int, parsed_event) -> WorkoutSet:
+    next_set_number = _get_next_set_number(db, session_id, parsed_event.exercise_name)
+    workout_set = WorkoutSet(
+        session_id=session_id,
+        exercise_name=parsed_event.exercise_name,
+        set_number=next_set_number,
+        weight=parsed_event.weight,
+        weight_unit=parsed_event.weight_unit,
+        target_reps=parsed_event.target_reps,
+        actual_reps=parsed_event.actual_reps,
+        created_from_text=True,
+    )
+    db.add(workout_set)
+    db.commit()
+    db.refresh(workout_set)
+    return workout_set
+
+
+def _complete_most_recent_set(
+    db: Session, session_id: int, actual_reps: int | None
+) -> WorkoutSet:
+    statement = (
+        select(WorkoutSet)
+        .where(
+            WorkoutSet.session_id == session_id,
+            WorkoutSet.actual_reps.is_(None),
+        )
+        .order_by(WorkoutSet.timestamp.desc(), WorkoutSet.id.desc())
+    )
+    workout_set = db.scalars(statement).first()
+    if workout_set is None:
+        raise IncompleteSetNotFoundError
+
+    workout_set.actual_reps = actual_reps
+    db.commit()
+    db.refresh(workout_set)
+    return workout_set
+
+
+def _get_next_set_number(db: Session, session_id: int, exercise_name: str | None) -> int:
+    if not exercise_name:
+        return 1
+
+    statement = select(func.max(WorkoutSet.set_number)).where(
+        WorkoutSet.session_id == session_id,
+        WorkoutSet.exercise_name == exercise_name,
+    )
+    current_max = db.scalar(statement)
+    return 1 if current_max is None else int(current_max) + 1
