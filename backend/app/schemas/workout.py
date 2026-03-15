@@ -1,5 +1,7 @@
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -47,8 +49,9 @@ class WorkoutSessionBase(BaseModel):
     notes: str | None = None
 
 
-class WorkoutSessionCreate(WorkoutSessionBase):
-    pass
+class WorkoutSessionCreate(BaseModel):
+    title: str = Field(default="Workout Session", min_length=1, max_length=120)
+    notes: str | None = None
 
 
 class WorkoutSessionRead(WorkoutSessionBase):
@@ -65,7 +68,7 @@ class ParsedWorkoutEvent(BaseModel):
     weight_unit: str | None = None
     target_reps: int | None = None
     actual_reps: int | None = None
-    event_type: str
+    event_type: Literal["planned_set", "completed_set", "set_result", "unknown"]
 
 
 class ParseWorkoutRequest(BaseModel):

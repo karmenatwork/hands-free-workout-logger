@@ -7,7 +7,7 @@ from backend.app.services.workout_parser import parse_workout_text
 
 
 def test_parse_planned_set_with_pounds() -> None:
-    result = parse_workout_text("Squat 100 pounds for 10 reps")
+    result = parse_workout_text("Squat, 100 pounds for 10")
 
     assert result.exercise_name == "Squat"
     assert result.weight == 100.0
@@ -29,13 +29,13 @@ def test_parse_planned_set_with_short_format() -> None:
 
 
 def test_parse_completed_set() -> None:
-    result = parse_workout_text("Done, got 9")
+    result = parse_workout_text("I got 8")
 
     assert result.exercise_name is None
     assert result.weight is None
     assert result.weight_unit is None
     assert result.target_reps is None
-    assert result.actual_reps == 9
+    assert result.actual_reps == 8
     assert result.event_type == "set_result"
 
 
