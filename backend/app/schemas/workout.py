@@ -68,7 +68,16 @@ class ParsedWorkoutEvent(BaseModel):
     weight_unit: str | None = None
     target_reps: int | None = None
     actual_reps: int | None = None
-    event_type: Literal["planned_set", "completed_set", "set_result", "unknown"]
+    relative_date: str | None = None
+    set_count: int | None = None
+    reps_per_set: int | None = None
+    event_type: Literal[
+        "planned_set",
+        "completed_set",
+        "set_result",
+        "log_completed_exercise_summary",
+        "unknown",
+    ]
 
 
 class ParseWorkoutRequest(BaseModel):

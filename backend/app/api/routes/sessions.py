@@ -60,7 +60,8 @@ def create_session_event(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
                 "Unsupported workout text format. Try phrases like "
-                "'Squat, 100 pounds for 10' or 'I got 8'."
+                "'Squat, 100 pounds for 10', 'I got 8', or "
+                "'Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds'."
             ),
         ) from exc
     except Exception as exc:

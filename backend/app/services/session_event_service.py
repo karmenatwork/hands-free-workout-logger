@@ -1,3 +1,4 @@
+from datetime import date, datetime, time, timedelta
 import csv
 from io import StringIO
 
@@ -32,6 +33,10 @@ def process_session_event(db: Session, session_id: int, text: str) -> WorkoutSet
 
     if parsed.event_type == "planned_set":
         return _create_planned_set(db, session_id, parsed)
+
+    if parsed.event_type == "log_completed_exercise_summary":
+        created_sets = _create_completed_summary_sets(db, session_id, parsed)
+        return created_sets[-1]
 
     if parsed.event_type == "set_result":
         return _complete_most_recent_set(db, session_id, parsed.actual_reps)
@@ -102,6 +107,35 @@ def _create_planned_set(db: Session, session_id: int, parsed_event) -> WorkoutSe
     return workout_set
 
 
+def _create_completed_summary_sets(
+    db: Session, session_id: int, parsed_event
+) -> list[WorkoutSet]:
+    resolved_date = _resolve_relative_date(parsed_event.relative_date)
+    base_timestamp = datetime.combine(resolved_date, time(hour=12, minute=0))
+    next_set_number = _get_next_set_number(db, session_id, parsed_event.exercise_name)
+    workout_sets: list[WorkoutSet] = []
+
+    for index in range(parsed_event.set_count or 0):
+        workout_set = WorkoutSet(
+            session_id=session_id,
+            timestamp=base_timestamp + timedelta(minutes=index),
+            exercise_name=parsed_event.exercise_name,
+            set_number=next_set_number + index,
+            weight=parsed_event.weight,
+            weight_unit=parsed_event.weight_unit,
+            target_reps=parsed_event.target_reps,
+            actual_reps=parsed_event.actual_reps,
+            created_from_text=True,
+        )
+        db.add(workout_set)
+        workout_sets.append(workout_set)
+
+    db.commit()
+    for workout_set in workout_sets:
+        db.refresh(workout_set)
+    return workout_sets
+
+
 def _complete_most_recent_set(
     db: Session, session_id: int, actual_reps: int | None
 ) -> WorkoutSet:
@@ -133,3 +167,9 @@ def _get_next_set_number(db: Session, session_id: int, exercise_name: str | None
     )
     current_max = db.scalar(statement)
     return 1 if current_max is None else int(current_max) + 1
+
+
+def _resolve_relative_date(relative_date: str | None) -> date:
+    if relative_date == "yesterday":
+        return date.today() - timedelta(days=1)
+    return date.today()

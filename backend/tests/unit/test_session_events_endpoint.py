@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -101,6 +102,8 @@ def test_session_event_returns_conflict_when_no_incomplete_set_exists(tmp_path) 
     assert response.json() == {
         "detail": "No incomplete set found to update for this session."
     }
+
+
 def test_session_export_returns_csv(tmp_path) -> None:
     client, session_factory = _build_test_client(tmp_path / "export.db")
 
@@ -177,6 +180,50 @@ def test_create_and_get_session_returns_logs(tmp_path) -> None:
     assert get_response.status_code == 200
     assert get_response.json()["id"] == session_id
     assert get_response.json()["sets"][0]["exercise_name"] == "Squat"
+
+
+def test_completed_summary_expands_into_multiple_rows_and_exports(tmp_path) -> None:
+    client, session_factory = _build_test_client(tmp_path / "summary.db")
+
+    with session_factory() as db:
+        workout_session = WorkoutSession(title="Summary Day")
+        db.add(workout_session)
+        db.commit()
+        db.refresh(workout_session)
+        session_id = workout_session.id
+
+    response = client.post(
+        f"/api/sessions/{session_id}/events",
+        json={
+            "text": "Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds"
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["exercise_name"] == "Dumbbell Lateral Raise"
+    assert response.json()["set_number"] == 3
+    assert response.json()["actual_reps"] == 8
+
+    get_response = client.get(f"/api/sessions/{session_id}")
+    assert get_response.status_code == 200
+    assert len(get_response.json()["sets"]) == 3
+    assert [item["set_number"] for item in get_response.json()["sets"]] == [1, 2, 3]
+    assert all(item["target_reps"] == 8 for item in get_response.json()["sets"])
+    assert all(item["actual_reps"] == 8 for item in get_response.json()["sets"])
+    assert all(item["weight"] == 15.0 for item in get_response.json()["sets"])
+
+    expected_date = (date.today() - timedelta(days=1)).isoformat()
+    csv_response = client.get(f"/api/sessions/{session_id}/export.csv")
+    assert csv_response.status_code == 200
+    assert csv_response.text.count("Dumbbell Lateral Raise") == 3
+    assert (
+        f"{expected_date},12:00:00,Dumbbell Lateral Raise,1,15.0,lb,8,8"
+        in csv_response.text
+    )
+    assert (
+        f"{expected_date},12:02:00,Dumbbell Lateral Raise,3,15.0,lb,8,8"
+        in csv_response.text
+    )
 
 
 def _build_test_client(database_path: Path):

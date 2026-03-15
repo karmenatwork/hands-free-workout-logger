@@ -20,6 +20,9 @@ def test_parse_endpoint_returns_structured_result() -> None:
         "weight_unit": "lb",
         "target_reps": 8,
         "actual_reps": None,
+        "relative_date": None,
+        "set_count": None,
+        "reps_per_set": None,
         "event_type": "planned_set",
     }
 
@@ -41,6 +44,21 @@ def test_parse_endpoint_returns_clean_error_for_unknown_text() -> None:
     assert response.json() == {
         "detail": (
             "Unsupported workout text format. Try phrases like "
-            "'Squat 100 pounds for 10 reps' or 'Done, got 9'."
+            "'Squat, 100 pounds for 10', 'I got 8', or "
+            "'Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds'."
         )
     }
+
+
+def test_parse_endpoint_supports_completed_summary() -> None:
+    response = client.post(
+        "/api/workouts/parse",
+        json={
+            "text": "Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds"
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["event_type"] == "log_completed_exercise_summary"
+    assert response.json()["set_count"] == 3
+    assert response.json()["exercise_name"] == "Dumbbell Lateral Raise"
