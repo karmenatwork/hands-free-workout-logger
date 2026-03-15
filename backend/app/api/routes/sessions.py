@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db
 from backend.app.schemas.workout import ParseWorkoutRequest, WorkoutSetRead
+from backend.app.schemas.workout import WorkoutSessionCreate, WorkoutSessionRead
 from backend.app.services.session_event_service import (
     IncompleteSetNotFoundError,
     SessionNotFoundError,
@@ -11,8 +12,28 @@ from backend.app.services.session_event_service import (
     export_session_sets_csv,
     process_session_event,
 )
+from backend.app.services.session_service import create_workout_session, get_workout_session
 
 router = APIRouter()
+
+
+@router.post("", response_model=WorkoutSessionRead, status_code=status.HTTP_201_CREATED)
+def create_session(
+    payload: WorkoutSessionCreate | None = None, db: Session = Depends(get_db)
+) -> WorkoutSessionRead:
+    session_payload = payload or WorkoutSessionCreate()
+    return create_workout_session(db, session_payload)
+
+
+@router.get("/{session_id}", response_model=WorkoutSessionRead)
+def get_session(session_id: int, db: Session = Depends(get_db)) -> WorkoutSessionRead:
+    workout_session = get_workout_session(db, session_id)
+    if workout_session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Workout session {session_id} was not found.",
+        )
+    return workout_session
 
 
 @router.post(
@@ -39,7 +60,7 @@ def create_session_event(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
                 "Unsupported workout text format. Try phrases like "
-                "'Squat 100 pounds for 10 reps' or 'Done, got 9'."
+                "'Squat, 100 pounds for 10' or 'I got 8'."
             ),
         ) from exc
     except Exception as exc:

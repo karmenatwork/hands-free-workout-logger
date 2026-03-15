@@ -26,7 +26,7 @@ def test_session_event_creates_workout_set(tmp_path) -> None:
 
     response = client.post(
         f"/api/sessions/{session_id}/events",
-        json={"text": "Squat 100 pounds for 10 reps"},
+        json={"text": "Squat, 100 pounds for 10"},
     )
 
     assert response.status_code == 200
@@ -74,7 +74,7 @@ def test_session_event_completion_updates_latest_incomplete_set(tmp_path) -> Non
 
     response = client.post(
         f"/api/sessions/{session_id}/events",
-        json={"text": "Done, got 7"},
+        json={"text": "I got 7"},
     )
 
     assert response.status_code == 200
@@ -101,6 +101,82 @@ def test_session_event_returns_conflict_when_no_incomplete_set_exists(tmp_path) 
     assert response.json() == {
         "detail": "No incomplete set found to update for this session."
     }
+def test_session_export_returns_csv(tmp_path) -> None:
+    client, session_factory = _build_test_client(tmp_path / "export.db")
+
+    with session_factory() as db:
+        workout_session = WorkoutSession(title="Export Day")
+        db.add(workout_session)
+        db.commit()
+        db.refresh(workout_session)
+
+        first_set = WorkoutSet(
+            session_id=workout_session.id,
+            exercise_name="Squat",
+            set_number=1,
+            weight=100.0,
+            weight_unit="lb",
+            target_reps=10,
+            actual_reps=10,
+            created_from_text=True,
+        )
+        second_set = WorkoutSet(
+            session_id=workout_session.id,
+            exercise_name="Squat",
+            set_number=2,
+            weight=110.0,
+            weight_unit="lb",
+            target_reps=8,
+            actual_reps=7,
+            created_from_text=True,
+        )
+        db.add_all([first_set, second_set])
+        db.commit()
+        session_id = workout_session.id
+
+    response = client.get(f"/api/sessions/{session_id}/export.csv")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="session-{session_id}-export.csv"'
+    )
+    assert response.text.startswith(
+        "date,time,exercise_name,set_number,weight,weight_unit,target_reps,actual_reps\n"
+    )
+    assert "Squat,1,100.0,lb,10,10" in response.text
+    assert "Squat,2,110.0,lb,8,7" in response.text
+
+
+def test_create_and_get_session_returns_logs(tmp_path) -> None:
+    client, session_factory = _build_test_client(tmp_path / "session-detail.db")
+
+    create_response = client.post("/api/sessions", json={"title": "Leg Day"})
+
+    assert create_response.status_code == 201
+    session_id = create_response.json()["id"]
+    assert create_response.json()["title"] == "Leg Day"
+    assert create_response.json()["sets"] == []
+
+    with session_factory() as db:
+        workout_set = WorkoutSet(
+            session_id=session_id,
+            exercise_name="Squat",
+            set_number=1,
+            weight=100.0,
+            weight_unit="lb",
+            target_reps=10,
+            actual_reps=9,
+            created_from_text=True,
+        )
+        db.add(workout_set)
+        db.commit()
+
+    get_response = client.get(f"/api/sessions/{session_id}")
+
+    assert get_response.status_code == 200
+    assert get_response.json()["id"] == session_id
+    assert get_response.json()["sets"][0]["exercise_name"] == "Squat"
 
 
 def _build_test_client(database_path: Path):

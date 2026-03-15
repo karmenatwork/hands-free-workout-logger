@@ -84,10 +84,11 @@ def export_session_sets_csv(db: Session, session_id: int) -> str:
 
 
 def _create_planned_set(db: Session, session_id: int, parsed_event) -> WorkoutSet:
-    next_set_number = _get_next_set_number(db, session_id, parsed_event.exercise_name)
+    exercise_name = parsed_event.exercise_name
+    next_set_number = _get_next_set_number(db, session_id, exercise_name)
     workout_set = WorkoutSet(
         session_id=session_id,
-        exercise_name=parsed_event.exercise_name,
+        exercise_name=exercise_name,
         set_number=next_set_number,
         weight=parsed_event.weight,
         weight_unit=parsed_event.weight_unit,
