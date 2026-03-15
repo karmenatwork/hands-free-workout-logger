@@ -1,3 +1,6 @@
+import csv
+from io import StringIO
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -34,6 +37,50 @@ def process_session_event(db: Session, session_id: int, text: str) -> WorkoutSet
         return _complete_most_recent_set(db, session_id, parsed.actual_reps)
 
     raise UnsupportedWorkoutEventError
+
+
+def export_session_sets_csv(db: Session, session_id: int) -> str:
+    session = db.get(WorkoutSession, session_id)
+    if session is None:
+        raise SessionNotFoundError
+
+    statement = (
+        select(WorkoutSet)
+        .where(WorkoutSet.session_id == session_id)
+        .order_by(WorkoutSet.timestamp.asc(), WorkoutSet.id.asc())
+    )
+    workout_sets = list(db.scalars(statement))
+
+    output = StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(
+        [
+            "date",
+            "time",
+            "exercise_name",
+            "set_number",
+            "weight",
+            "weight_unit",
+            "target_reps",
+            "actual_reps",
+        ]
+    )
+
+    for workout_set in workout_sets:
+        writer.writerow(
+            [
+                workout_set.timestamp.date().isoformat(),
+                workout_set.timestamp.time().isoformat(timespec="seconds"),
+                workout_set.exercise_name,
+                workout_set.set_number,
+                workout_set.weight,
+                workout_set.weight_unit,
+                workout_set.target_reps,
+                workout_set.actual_reps,
+            ]
+        )
+
+    return output.getvalue()
 
 
 def _create_planned_set(db: Session, session_id: int, parsed_event) -> WorkoutSet:
