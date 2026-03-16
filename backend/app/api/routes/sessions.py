@@ -61,7 +61,8 @@ def create_session_event(
             detail=(
                 "Unsupported workout text format. Try phrases like "
                 "'Squat, 100 pounds for 10', 'I got 8', or "
-                "'Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds'."
+                "'Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds', "
+                "or '2 Squats, 10 reps each'."
             ),
         ) from exc
     except Exception as exc:

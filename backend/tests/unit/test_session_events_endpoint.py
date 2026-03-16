@@ -226,6 +226,42 @@ def test_completed_summary_expands_into_multiple_rows_and_exports(tmp_path) -> N
     )
 
 
+def test_repeated_summary_without_weight_expands_into_multiple_rows(tmp_path) -> None:
+    client, session_factory = _build_test_client(tmp_path / "repeat-summary.db")
+
+    with session_factory() as db:
+        workout_session = WorkoutSession(title="Bodyweight Day")
+        db.add(workout_session)
+        db.commit()
+        db.refresh(workout_session)
+        session_id = workout_session.id
+
+    response = client.post(
+        f"/api/sessions/{session_id}/events",
+        json={"text": "2 Squats, 10 reps each"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["exercise_name"] == "Squat"
+    assert response.json()["set_number"] == 2
+    assert response.json()["weight"] is None
+    assert response.json()["actual_reps"] == 10
+
+    get_response = client.get(f"/api/sessions/{session_id}")
+    assert get_response.status_code == 200
+    assert len(get_response.json()["sets"]) == 2
+    assert [item["set_number"] for item in get_response.json()["sets"]] == [1, 2]
+    assert all(item["exercise_name"] == "Squat" for item in get_response.json()["sets"])
+    assert all(item["weight"] is None for item in get_response.json()["sets"])
+    assert all(item["actual_reps"] == 10 for item in get_response.json()["sets"])
+
+    expected_date = date.today().isoformat()
+    csv_response = client.get(f"/api/sessions/{session_id}/export.csv")
+    assert csv_response.status_code == 200
+    assert f"{expected_date},12:00:00,Squat,1,,,10,10" in csv_response.text
+    assert f"{expected_date},12:01:00,Squat,2,,,10,10" in csv_response.text
+
+
 def _build_test_client(database_path: Path):
     engine = create_engine(
         f"sqlite:///{database_path}",

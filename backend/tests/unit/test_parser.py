@@ -55,6 +55,20 @@ def test_parse_completed_exercise_summary() -> None:
     assert result.event_type == "log_completed_exercise_summary"
 
 
+def test_parse_repeated_completed_summary_without_weight() -> None:
+    result = parse_workout_text("2 Squats, 10 reps each")
+
+    assert result.relative_date is None
+    assert result.exercise_name == "Squat"
+    assert result.set_count == 2
+    assert result.reps_per_set == 10
+    assert result.weight is None
+    assert result.weight_unit is None
+    assert result.target_reps == 10
+    assert result.actual_reps == 10
+    assert result.event_type == "log_completed_exercise_summary"
+
+
 def test_parse_unknown_text() -> None:
     result = parse_workout_text("This is not a supported workout phrase")
 
@@ -75,4 +89,5 @@ def test_detect_intent_for_supported_inputs() -> None:
         )
         == "log_completed_exercise_summary"
     )
+    assert detect_intent("2 Squats, 10 reps each") == "log_completed_exercise_summary"
     assert detect_intent("Please log a thing I did earlier") == "unknown"

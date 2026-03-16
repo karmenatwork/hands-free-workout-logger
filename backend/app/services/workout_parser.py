@@ -25,6 +25,13 @@ COMPLETED_EXERCISE_SUMMARY_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+REPEATED_COMPLETED_SUMMARY_PATTERN = re.compile(
+    r"^\s*(?P<set_count>\d+)\s+"
+    r"(?P<exercise_name>[A-Za-z][A-Za-z\s-]*)\s*,\s*"
+    r"(?P<reps_per_set>\d+)\s+reps?\s+each\s*$",
+    re.IGNORECASE,
+)
+
 
 def parse_workout_text(text: str) -> ParsedWorkoutEvent:
     normalized_text = normalize_workout_text(text)
@@ -59,18 +66,37 @@ def _extract_event(text: str, intent: str) -> ParsedWorkoutEvent:
 
 def _extract_completed_exercise_summary(text: str) -> ParsedWorkoutEvent:
     completed_summary_match = COMPLETED_EXERCISE_SUMMARY_PATTERN.match(text)
-    if completed_summary_match is None:
+    if completed_summary_match is not None:
+        reps_per_set = int(completed_summary_match.group("reps_per_set"))
+        return ParsedWorkoutEvent(
+            exercise_name=completed_summary_match.group("exercise_name").strip().title(),
+            weight=float(completed_summary_match.group("weight")),
+            weight_unit=_normalize_weight_unit(
+                completed_summary_match.group("weight_unit")
+            ),
+            target_reps=reps_per_set,
+            actual_reps=reps_per_set,
+            relative_date=completed_summary_match.group("relative_date").lower(),
+            set_count=int(completed_summary_match.group("set_count")),
+            reps_per_set=reps_per_set,
+            event_type="log_completed_exercise_summary",
+        )
+
+    repeated_summary_match = REPEATED_COMPLETED_SUMMARY_PATTERN.match(text)
+    if repeated_summary_match is None:
         return _build_unknown_event()
 
-    reps_per_set = int(completed_summary_match.group("reps_per_set"))
+    reps_per_set = int(repeated_summary_match.group("reps_per_set"))
     return ParsedWorkoutEvent(
-        exercise_name=completed_summary_match.group("exercise_name").strip().title(),
-        weight=float(completed_summary_match.group("weight")),
-        weight_unit=_normalize_weight_unit(completed_summary_match.group("weight_unit")),
+        exercise_name=_normalize_exercise_name(
+            repeated_summary_match.group("exercise_name")
+        ),
+        weight=None,
+        weight_unit=None,
         target_reps=reps_per_set,
         actual_reps=reps_per_set,
-        relative_date=completed_summary_match.group("relative_date").lower(),
-        set_count=int(completed_summary_match.group("set_count")),
+        relative_date=None,
+        set_count=int(repeated_summary_match.group("set_count")),
         reps_per_set=reps_per_set,
         event_type="log_completed_exercise_summary",
     )
@@ -119,12 +145,21 @@ def _build_unknown_event() -> ParsedWorkoutEvent:
 
 def _looks_like_completed_exercise_summary(text: str) -> bool:
     return (
-        "yesterday" in text
-        and "i did" in text
-        and "sets of" in text
-        and _contains_weight_unit(text)
-        and any(character.isdigit() for character in text)
+        (
+            "yesterday" in text
+            and "i did" in text
+            and "sets of" in text
+            and _contains_weight_unit(text)
+        )
+        or ("each" in text and "reps" in text and any(character.isdigit() for character in text))
     )
+
+
+def _normalize_exercise_name(exercise_name: str) -> str:
+    normalized = exercise_name.strip().title()
+    if normalized.endswith("s") and not normalized.endswith("ss"):
+        return normalized[:-1]
+    return normalized
 
 def _looks_like_completed_set(text: str) -> bool:
     return (
