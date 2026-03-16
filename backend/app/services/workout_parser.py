@@ -65,41 +65,10 @@ def _extract_event(text: str, intent: str) -> ParsedWorkoutEvent:
 
 
 def _extract_completed_exercise_summary(text: str) -> ParsedWorkoutEvent:
-    completed_summary_match = COMPLETED_EXERCISE_SUMMARY_PATTERN.match(text)
-    if completed_summary_match is not None:
-        reps_per_set = int(completed_summary_match.group("reps_per_set"))
-        return ParsedWorkoutEvent(
-            exercise_name=completed_summary_match.group("exercise_name").strip().title(),
-            weight=float(completed_summary_match.group("weight")),
-            weight_unit=_normalize_weight_unit(
-                completed_summary_match.group("weight_unit")
-            ),
-            target_reps=reps_per_set,
-            actual_reps=reps_per_set,
-            relative_date=completed_summary_match.group("relative_date").lower(),
-            set_count=int(completed_summary_match.group("set_count")),
-            reps_per_set=reps_per_set,
-            event_type="log_completed_exercise_summary",
-        )
-
-    repeated_summary_match = REPEATED_COMPLETED_SUMMARY_PATTERN.match(text)
-    if repeated_summary_match is None:
+    summary_fields = _extract_summary_fields(text)
+    if summary_fields is None:
         return _build_unknown_event()
-
-    reps_per_set = int(repeated_summary_match.group("reps_per_set"))
-    return ParsedWorkoutEvent(
-        exercise_name=_normalize_exercise_name(
-            repeated_summary_match.group("exercise_name")
-        ),
-        weight=None,
-        weight_unit=None,
-        target_reps=reps_per_set,
-        actual_reps=reps_per_set,
-        relative_date=None,
-        set_count=int(repeated_summary_match.group("set_count")),
-        reps_per_set=reps_per_set,
-        event_type="log_completed_exercise_summary",
-    )
+    return ParsedWorkoutEvent(**summary_fields, event_type="log_completed_exercise_summary")
 
 
 def _extract_planned_set(text: str) -> ParsedWorkoutEvent:
@@ -143,6 +112,62 @@ def _build_unknown_event() -> ParsedWorkoutEvent:
     )
 
 
+def _extract_summary_fields(text: str) -> dict | None:
+    completed_summary_match = COMPLETED_EXERCISE_SUMMARY_PATTERN.match(text)
+    if completed_summary_match is not None:
+        return _build_summary_fields(
+            exercise_name=completed_summary_match.group("exercise_name"),
+            set_count=completed_summary_match.group("set_count"),
+            reps_per_set=completed_summary_match.group("reps_per_set"),
+            weight=completed_summary_match.group("weight"),
+            weight_unit=completed_summary_match.group("weight_unit"),
+            relative_date=completed_summary_match.group("relative_date"),
+            singularize_exercise=False,
+        )
+
+    repeated_summary_match = REPEATED_COMPLETED_SUMMARY_PATTERN.match(text)
+    if repeated_summary_match is not None:
+        return _build_summary_fields(
+            exercise_name=repeated_summary_match.group("exercise_name"),
+            set_count=repeated_summary_match.group("set_count"),
+            reps_per_set=repeated_summary_match.group("reps_per_set"),
+            weight=None,
+            weight_unit=None,
+            relative_date=None,
+            singularize_exercise=True,
+        )
+
+    return None
+
+
+def _build_summary_fields(
+    *,
+    exercise_name: str,
+    set_count: str,
+    reps_per_set: str,
+    weight: str | None,
+    weight_unit: str | None,
+    relative_date: str | None,
+    singularize_exercise: bool,
+) -> dict:
+    normalized_exercise_name = (
+        _normalize_exercise_name(exercise_name)
+        if singularize_exercise
+        else exercise_name.strip().title()
+    )
+    normalized_reps = int(reps_per_set)
+    return {
+        "exercise_name": normalized_exercise_name,
+        "weight": float(weight) if weight is not None else None,
+        "weight_unit": _normalize_weight_unit(weight_unit) if weight_unit else None,
+        "target_reps": normalized_reps,
+        "actual_reps": normalized_reps,
+        "relative_date": relative_date.lower() if relative_date else None,
+        "set_count": int(set_count),
+        "reps_per_set": normalized_reps,
+    }
+
+
 def _looks_like_completed_exercise_summary(text: str) -> bool:
     return (
         (
@@ -160,6 +185,7 @@ def _normalize_exercise_name(exercise_name: str) -> str:
     if normalized.endswith("s") and not normalized.endswith("ss"):
         return normalized[:-1]
     return normalized
+
 
 def _looks_like_completed_set(text: str) -> bool:
     return (
