@@ -27,46 +27,85 @@ COMPLETED_EXERCISE_SUMMARY_PATTERN = re.compile(
 
 
 def parse_workout_text(text: str) -> ParsedWorkoutEvent:
-    normalized_text = text.strip()
-    completed_summary_match = COMPLETED_EXERCISE_SUMMARY_PATTERN.match(normalized_text)
-    if completed_summary_match:
-        reps_per_set = int(completed_summary_match.group("reps_per_set"))
-        return ParsedWorkoutEvent(
-            exercise_name=completed_summary_match.group("exercise_name").strip().title(),
-            weight=float(completed_summary_match.group("weight")),
-            weight_unit=_normalize_weight_unit(
-                completed_summary_match.group("weight_unit")
-            ),
-            target_reps=reps_per_set,
-            actual_reps=reps_per_set,
-            relative_date=completed_summary_match.group("relative_date").lower(),
-            set_count=int(completed_summary_match.group("set_count")),
-            reps_per_set=reps_per_set,
-            event_type="log_completed_exercise_summary",
-        )
+    normalized_text = normalize_workout_text(text)
+    intent = detect_intent(normalized_text)
+    return _extract_event(normalized_text, intent)
 
-    planned_match = PLANNED_SET_WITH_EXERCISE_PATTERN.match(normalized_text)
-    if planned_match:
-        return ParsedWorkoutEvent(
-            exercise_name=planned_match.group("exercise_name").strip(),
-            weight=float(planned_match.group("weight")),
-            weight_unit=_normalize_weight_unit(planned_match.group("weight_unit")),
-            target_reps=int(planned_match.group("target_reps")),
-            actual_reps=None,
-            event_type="planned_set",
-        )
 
-    completed_match = COMPLETED_SET_PATTERN.match(normalized_text)
-    if completed_match:
-        return ParsedWorkoutEvent(
-            exercise_name=None,
-            weight=None,
-            weight_unit=None,
-            target_reps=None,
-            actual_reps=int(completed_match.group("actual_reps")),
-            event_type="set_result",
-        )
+def normalize_workout_text(text: str) -> str:
+    return text.strip()
 
+
+def detect_intent(text: str) -> str:
+    if COMPLETED_EXERCISE_SUMMARY_PATTERN.match(text):
+        return "log_completed_exercise_summary"
+    if PLANNED_SET_WITH_EXERCISE_PATTERN.match(text):
+        return "planned_set"
+    if COMPLETED_SET_PATTERN.match(text):
+        return "set_result"
+    return "unknown"
+
+
+def _extract_event(text: str, intent: str) -> ParsedWorkoutEvent:
+    if intent == "log_completed_exercise_summary":
+        return _extract_completed_exercise_summary(text)
+    if intent == "planned_set":
+        return _extract_planned_set(text)
+    if intent == "set_result":
+        return _extract_completed_set(text)
+    return _build_unknown_event()
+
+
+def _extract_completed_exercise_summary(text: str) -> ParsedWorkoutEvent:
+    completed_summary_match = COMPLETED_EXERCISE_SUMMARY_PATTERN.match(text)
+    if completed_summary_match is None:
+        return _build_unknown_event()
+
+    reps_per_set = int(completed_summary_match.group("reps_per_set"))
+    return ParsedWorkoutEvent(
+        exercise_name=completed_summary_match.group("exercise_name").strip().title(),
+        weight=float(completed_summary_match.group("weight")),
+        weight_unit=_normalize_weight_unit(completed_summary_match.group("weight_unit")),
+        target_reps=reps_per_set,
+        actual_reps=reps_per_set,
+        relative_date=completed_summary_match.group("relative_date").lower(),
+        set_count=int(completed_summary_match.group("set_count")),
+        reps_per_set=reps_per_set,
+        event_type="log_completed_exercise_summary",
+    )
+
+
+def _extract_planned_set(text: str) -> ParsedWorkoutEvent:
+    planned_match = PLANNED_SET_WITH_EXERCISE_PATTERN.match(text)
+    if planned_match is None:
+        return _build_unknown_event()
+
+    return ParsedWorkoutEvent(
+        exercise_name=planned_match.group("exercise_name").strip(),
+        weight=float(planned_match.group("weight")),
+        weight_unit=_normalize_weight_unit(planned_match.group("weight_unit")),
+        target_reps=int(planned_match.group("target_reps")),
+        actual_reps=None,
+        event_type="planned_set",
+    )
+
+
+def _extract_completed_set(text: str) -> ParsedWorkoutEvent:
+    completed_match = COMPLETED_SET_PATTERN.match(text)
+    if completed_match is None:
+        return _build_unknown_event()
+
+    return ParsedWorkoutEvent(
+        exercise_name=None,
+        weight=None,
+        weight_unit=None,
+        target_reps=None,
+        actual_reps=int(completed_match.group("actual_reps")),
+        event_type="set_result",
+    )
+
+
+def _build_unknown_event() -> ParsedWorkoutEvent:
     return ParsedWorkoutEvent(
         exercise_name=None,
         weight=None,
