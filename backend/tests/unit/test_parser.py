@@ -3,7 +3,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from backend.app.services.workout_parser import parse_workout_text
+from backend.app.services.workout_parser import detect_intent, parse_workout_text
 
 
 def test_parse_planned_set_with_pounds() -> None:
@@ -64,3 +64,15 @@ def test_parse_unknown_text() -> None:
     assert result.target_reps is None
     assert result.actual_reps is None
     assert result.event_type == "unknown"
+
+
+def test_detect_intent_for_supported_inputs() -> None:
+    assert detect_intent("Squat, 100 pounds for 10") == "planned_set"
+    assert detect_intent("I got 8") == "set_result"
+    assert (
+        detect_intent(
+            "Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds"
+        )
+        == "log_completed_exercise_summary"
+    )
+    assert detect_intent("Please log a thing I did earlier") == "unknown"

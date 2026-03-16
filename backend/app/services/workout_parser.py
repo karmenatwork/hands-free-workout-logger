@@ -37,12 +37,13 @@ def normalize_workout_text(text: str) -> str:
 
 
 def detect_intent(text: str) -> str:
-    if COMPLETED_EXERCISE_SUMMARY_PATTERN.match(text):
+    lowered_text = text.lower()
+    if _looks_like_completed_exercise_summary(lowered_text):
         return "log_completed_exercise_summary"
-    if PLANNED_SET_WITH_EXERCISE_PATTERN.match(text):
-        return "planned_set"
-    if COMPLETED_SET_PATTERN.match(text):
+    if _looks_like_completed_set(lowered_text):
         return "set_result"
+    if _looks_like_planned_set(lowered_text):
+        return "planned_set"
     return "unknown"
 
 
@@ -114,6 +115,30 @@ def _build_unknown_event() -> ParsedWorkoutEvent:
         actual_reps=None,
         event_type="unknown",
     )
+
+
+def _looks_like_completed_exercise_summary(text: str) -> bool:
+    return (
+        "yesterday" in text
+        and "i did" in text
+        and "sets of" in text
+        and _contains_weight_unit(text)
+        and any(character.isdigit() for character in text)
+    )
+
+def _looks_like_completed_set(text: str) -> bool:
+    return (
+        ("got" in text or "done" in text or "completed" in text)
+        and any(character.isdigit() for character in text)
+    )
+
+
+def _looks_like_planned_set(text: str) -> bool:
+    return " for " in text and any(character.isdigit() for character in text)
+
+
+def _contains_weight_unit(text: str) -> bool:
+    return any(unit in text for unit in ("pound", "pounds", "lb", "lbs", "kg", "kgs"))
 
 
 def _normalize_weight_unit(unit: str) -> str:
