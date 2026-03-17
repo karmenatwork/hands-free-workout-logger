@@ -79,6 +79,13 @@ class ParsedWorkoutEvent(BaseModel):
     ]
 
 
+class SessionEventResult(BaseModel):
+    parsed_event: ParsedWorkoutEvent
+    created_sets: list[WorkoutSetRead] = Field(default_factory=list)
+    updated_set: WorkoutSetRead | None = None
+    message: str
+
+
 class ParseWorkoutRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=500)
 
