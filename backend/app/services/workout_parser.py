@@ -15,24 +15,6 @@ COMPLETE_SET_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-COMPLETED_EXERCISE_SUMMARY_PATTERN = re.compile(
-    r"^\s*(?P<relative_date>yesterday)\s+i\s+did\s+"
-    r"(?P<exercise_name>[A-Za-z][A-Za-z\s-]*)\s+for\s+"
-    r"(?P<set_count>\d+)\s+sets?\s+of\s+"
-    r"(?P<reps_per_set>\d+)\s*,\s*"
-    r"(?P<weight>\d+(?:\.\d+)?)\s+"
-    r"(?P<weight_unit>pounds?|lbs?|kilograms?|kgs?)\s*$",
-    re.IGNORECASE,
-)
-
-REPEATED_COMPLETED_SUMMARY_PATTERN = re.compile(
-    r"^\s*(?P<set_count>\d+)\s+"
-    r"(?P<exercise_name>[A-Za-z][A-Za-z\s-]*)\s*,\s*"
-    r"(?P<reps_per_set>\d+)\s+reps?\s+each\s*$",
-    re.IGNORECASE,
-)
-
-
 def parse_workout_text(text: str) -> ParsedWorkoutEvent:
     normalized_text = normalize_workout_text(text)
     intent = detect_intent(normalized_text)
@@ -113,24 +95,38 @@ def _build_unknown_event() -> ParsedWorkoutEvent:
 
 
 def _extract_summary_fields(text: str) -> dict | None:
-    completed_summary_match = COMPLETED_EXERCISE_SUMMARY_PATTERN.match(text)
-    if completed_summary_match is not None:
+    lowered_text = text.lower()
+    numbers = re.findall(r"\d+(?:\.\d+)?", text)
+
+    if "yesterday" in lowered_text and "i did" in lowered_text and "sets" in lowered_text:
+        if len(numbers) < 2:
+            return None
+
+        exercise_name = _extract_summary_exercise_name(text, has_relative_prefix=True)
+        if not exercise_name:
+            return None
+
+        weight = numbers[2] if _contains_weight_unit(lowered_text) and len(numbers) >= 3 else None
+        weight_unit = _extract_weight_unit(lowered_text) if weight is not None else None
         return _build_summary_fields(
-            exercise_name=completed_summary_match.group("exercise_name"),
-            set_count=completed_summary_match.group("set_count"),
-            reps_per_set=completed_summary_match.group("reps_per_set"),
-            weight=completed_summary_match.group("weight"),
-            weight_unit=completed_summary_match.group("weight_unit"),
-            relative_date=completed_summary_match.group("relative_date"),
+            exercise_name=exercise_name,
+            set_count=numbers[0],
+            reps_per_set=numbers[1],
+            weight=weight,
+            weight_unit=weight_unit,
+            relative_date="yesterday",
             singularize_exercise=False,
         )
 
-    repeated_summary_match = REPEATED_COMPLETED_SUMMARY_PATTERN.match(text)
-    if repeated_summary_match is not None:
+    if "each" in lowered_text and "reps" in lowered_text and len(numbers) >= 2:
+        exercise_name = _extract_summary_exercise_name(text, has_relative_prefix=False)
+        if not exercise_name:
+            return None
+
         return _build_summary_fields(
-            exercise_name=repeated_summary_match.group("exercise_name"),
-            set_count=repeated_summary_match.group("set_count"),
-            reps_per_set=repeated_summary_match.group("reps_per_set"),
+            exercise_name=exercise_name,
+            set_count=numbers[0],
+            reps_per_set=numbers[1],
             weight=None,
             weight_unit=None,
             relative_date=None,
@@ -168,12 +164,41 @@ def _build_summary_fields(
     }
 
 
+def _extract_summary_exercise_name(text: str, *, has_relative_prefix: bool) -> str | None:
+    working_text = text.strip()
+
+    if has_relative_prefix:
+        lowered_text = working_text.lower()
+        prefix = "i did"
+        prefix_index = lowered_text.find(prefix)
+        if prefix_index == -1:
+            return None
+        working_text = working_text[prefix_index + len(prefix) :]
+
+    lowered_working_text = working_text.lower()
+    cutoff_markers = [" for ", " reps", " each", " pounds", " lbs", " kilograms", " kgs"]
+    cutoff_indexes = [
+        lowered_working_text.find(marker)
+        for marker in cutoff_markers
+        if lowered_working_text.find(marker) != -1
+    ]
+    cutoff_index = min(cutoff_indexes) if cutoff_indexes else len(working_text)
+    exercise_name = working_text[:cutoff_index]
+
+    exercise_name = re.sub(r"\d+(?:\.\d+)?", " ", exercise_name)
+    exercise_name = re.sub(r"[,]+", " ", exercise_name)
+    exercise_name = re.sub(r"\b(?:sets?|of)\b", " ", exercise_name, flags=re.IGNORECASE)
+    exercise_name = re.sub(r"\s+", " ", exercise_name).strip(" ,-")
+
+    return exercise_name or None
+
+
 def _looks_like_completed_exercise_summary(text: str) -> bool:
     return (
         (
             "yesterday" in text
             and "i did" in text
-            and "sets of" in text
+            and "sets" in text
             and _contains_weight_unit(text)
         )
         or ("each" in text and "reps" in text and any(character.isdigit() for character in text))
@@ -200,6 +225,13 @@ def _looks_like_log_set_plan(text: str) -> bool:
 
 def _contains_weight_unit(text: str) -> bool:
     return any(unit in text for unit in ("pound", "pounds", "lb", "lbs", "kg", "kgs"))
+
+
+def _extract_weight_unit(text: str) -> str | None:
+    for unit in ("pounds", "pound", "lbs", "lb", "kilograms", "kgs", "kg"):
+        if unit in text:
+            return unit
+    return None
 
 
 def _normalize_weight_unit(unit: str) -> str:

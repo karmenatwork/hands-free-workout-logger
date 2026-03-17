@@ -69,6 +69,30 @@ def test_parse_repeated_completed_summary_without_weight() -> None:
     assert result.intent == "log_completed_exercise_summary"
 
 
+def test_parse_completed_summary_with_looser_rule_based_phrase() -> None:
+    result = parse_workout_text(
+        "Yesterday I did dumbbell lateral raise 3 sets 8 reps 15 pounds"
+    )
+
+    assert result.relative_date == "yesterday"
+    assert result.exercise_name == "Dumbbell Lateral Raise"
+    assert result.set_count == 3
+    assert result.reps_per_set == 8
+    assert result.weight == 15.0
+    assert result.weight_unit == "lb"
+    assert result.intent == "log_completed_exercise_summary"
+
+
+def test_parse_repeated_summary_without_comma() -> None:
+    result = parse_workout_text("2 Squats 10 reps each")
+
+    assert result.exercise_name == "Squat"
+    assert result.set_count == 2
+    assert result.reps_per_set == 10
+    assert result.weight is None
+    assert result.intent == "log_completed_exercise_summary"
+
+
 def test_parse_unknown_text() -> None:
     result = parse_workout_text("This is not a supported workout phrase")
 
