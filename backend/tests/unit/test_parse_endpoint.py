@@ -23,7 +23,7 @@ def test_parse_endpoint_returns_structured_result() -> None:
         "relative_date": None,
         "set_count": None,
         "reps_per_set": None,
-        "event_type": "planned_set",
+        "intent": "log_set_plan",
     }
 
 
@@ -60,7 +60,7 @@ def test_parse_endpoint_supports_completed_summary() -> None:
     )
 
     assert response.status_code == 200
-    assert response.json()["event_type"] == "log_completed_exercise_summary"
+    assert response.json()["intent"] == "log_completed_exercise_summary"
     assert response.json()["set_count"] == 3
     assert response.json()["exercise_name"] == "Dumbbell Lateral Raise"
 
@@ -72,7 +72,7 @@ def test_parse_endpoint_supports_repeated_summary_without_weight() -> None:
     )
 
     assert response.status_code == 200
-    assert response.json()["event_type"] == "log_completed_exercise_summary"
+    assert response.json()["intent"] == "log_completed_exercise_summary"
     assert response.json()["set_count"] == 2
     assert response.json()["exercise_name"] == "Squat"
     assert response.json()["weight"] is None

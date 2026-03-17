@@ -28,17 +28,17 @@ def process_session_event(db: Session, session_id: int, text: str) -> WorkoutSet
         raise SessionNotFoundError
 
     parsed = parse_workout_text(text)
-    if parsed.event_type == "unknown":
+    if parsed.intent == "unknown":
         raise UnsupportedWorkoutEventError
 
-    if parsed.event_type == "planned_set":
-        return _create_planned_set(db, session_id, parsed)
+    if parsed.intent == "log_set_plan":
+        return _create_log_set_plan(db, session_id, parsed)
 
-    if parsed.event_type == "log_completed_exercise_summary":
+    if parsed.intent == "log_completed_exercise_summary":
         created_sets = _create_completed_summary_sets(db, session_id, parsed)
         return created_sets[-1]
 
-    if parsed.event_type == "set_result":
+    if parsed.intent == "complete_set":
         return _complete_most_recent_set(db, session_id, parsed.actual_reps)
 
     raise UnsupportedWorkoutEventError
@@ -88,7 +88,7 @@ def export_session_sets_csv(db: Session, session_id: int) -> str:
     return output.getvalue()
 
 
-def _create_planned_set(db: Session, session_id: int, parsed_event) -> WorkoutSet:
+def _create_log_set_plan(db: Session, session_id: int, parsed_event) -> WorkoutSet:
     exercise_name = parsed_event.exercise_name
     next_set_number = _get_next_set_number(db, session_id, exercise_name)
     workout_set = WorkoutSet(

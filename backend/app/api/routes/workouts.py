@@ -36,7 +36,7 @@ def parse_workout(payload: ParseWorkoutRequest) -> ParsedWorkoutEvent:
             detail="Failed to parse workout text.",
         ) from exc
 
-    if parsed.event_type == "unknown":
+    if parsed.intent == "unknown":
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(

@@ -2,7 +2,7 @@ import re
 
 from backend.app.schemas.workout import ParsedWorkoutEvent
 
-PLANNED_SET_WITH_EXERCISE_PATTERN = re.compile(
+LOG_SET_PLAN_WITH_EXERCISE_PATTERN = re.compile(
     r"^\s*(?P<exercise_name>[A-Za-z][A-Za-z\s-]*)\s*,?\s*"
     r"(?P<weight>\d+(?:\.\d+)?)\s+"
     r"(?:(?P<weight_unit>pounds?|lbs?|kilograms?|kgs?)\s+)?for\s+"
@@ -10,7 +10,7 @@ PLANNED_SET_WITH_EXERCISE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-COMPLETED_SET_PATTERN = re.compile(
+COMPLETE_SET_PATTERN = re.compile(
     r"^\s*(?:done,\s*)?(?:i\s+)?got\s+(?P<actual_reps>\d+)\s*$",
     re.IGNORECASE,
 )
@@ -36,7 +36,7 @@ REPEATED_COMPLETED_SUMMARY_PATTERN = re.compile(
 def parse_workout_text(text: str) -> ParsedWorkoutEvent:
     normalized_text = normalize_workout_text(text)
     intent = detect_intent(normalized_text)
-    return _extract_event(normalized_text, intent)
+    return _extract_intent(normalized_text, intent)
 
 
 def normalize_workout_text(text: str) -> str:
@@ -47,20 +47,20 @@ def detect_intent(text: str) -> str:
     lowered_text = text.lower()
     if _looks_like_completed_exercise_summary(lowered_text):
         return "log_completed_exercise_summary"
-    if _looks_like_completed_set(lowered_text):
-        return "set_result"
-    if _looks_like_planned_set(lowered_text):
-        return "planned_set"
+    if _looks_like_complete_set(lowered_text):
+        return "complete_set"
+    if _looks_like_log_set_plan(lowered_text):
+        return "log_set_plan"
     return "unknown"
 
 
-def _extract_event(text: str, intent: str) -> ParsedWorkoutEvent:
+def _extract_intent(text: str, intent: str) -> ParsedWorkoutEvent:
     if intent == "log_completed_exercise_summary":
         return _extract_completed_exercise_summary(text)
-    if intent == "planned_set":
-        return _extract_planned_set(text)
-    if intent == "set_result":
-        return _extract_completed_set(text)
+    if intent == "log_set_plan":
+        return _extract_log_set_plan(text)
+    if intent == "complete_set":
+        return _extract_complete_set(text)
     return _build_unknown_event()
 
 
@@ -68,11 +68,11 @@ def _extract_completed_exercise_summary(text: str) -> ParsedWorkoutEvent:
     summary_fields = _extract_summary_fields(text)
     if summary_fields is None:
         return _build_unknown_event()
-    return ParsedWorkoutEvent(**summary_fields, event_type="log_completed_exercise_summary")
+    return ParsedWorkoutEvent(**summary_fields, intent="log_completed_exercise_summary")
 
 
-def _extract_planned_set(text: str) -> ParsedWorkoutEvent:
-    planned_match = PLANNED_SET_WITH_EXERCISE_PATTERN.match(text)
+def _extract_log_set_plan(text: str) -> ParsedWorkoutEvent:
+    planned_match = LOG_SET_PLAN_WITH_EXERCISE_PATTERN.match(text)
     if planned_match is None:
         return _build_unknown_event()
 
@@ -82,12 +82,12 @@ def _extract_planned_set(text: str) -> ParsedWorkoutEvent:
         weight_unit=_normalize_weight_unit(planned_match.group("weight_unit")),
         target_reps=int(planned_match.group("target_reps")),
         actual_reps=None,
-        event_type="planned_set",
+        intent="log_set_plan",
     )
 
 
-def _extract_completed_set(text: str) -> ParsedWorkoutEvent:
-    completed_match = COMPLETED_SET_PATTERN.match(text)
+def _extract_complete_set(text: str) -> ParsedWorkoutEvent:
+    completed_match = COMPLETE_SET_PATTERN.match(text)
     if completed_match is None:
         return _build_unknown_event()
 
@@ -97,7 +97,7 @@ def _extract_completed_set(text: str) -> ParsedWorkoutEvent:
         weight_unit=None,
         target_reps=None,
         actual_reps=int(completed_match.group("actual_reps")),
-        event_type="set_result",
+        intent="complete_set",
     )
 
 
@@ -108,7 +108,7 @@ def _build_unknown_event() -> ParsedWorkoutEvent:
         weight_unit=None,
         target_reps=None,
         actual_reps=None,
-        event_type="unknown",
+        intent="unknown",
     )
 
 
@@ -187,14 +187,14 @@ def _normalize_exercise_name(exercise_name: str) -> str:
     return normalized
 
 
-def _looks_like_completed_set(text: str) -> bool:
+def _looks_like_complete_set(text: str) -> bool:
     return (
         ("got" in text or "done" in text or "completed" in text)
         and any(character.isdigit() for character in text)
     )
 
 
-def _looks_like_planned_set(text: str) -> bool:
+def _looks_like_log_set_plan(text: str) -> bool:
     return " for " in text and any(character.isdigit() for character in text)
 
 

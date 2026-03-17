@@ -71,10 +71,9 @@ class ParsedWorkoutEvent(BaseModel):
     relative_date: str | None = None
     set_count: int | None = None
     reps_per_set: int | None = None
-    event_type: Literal[
-        "planned_set",
-        "completed_set",
-        "set_result",
+    intent: Literal[
+        "log_set_plan",
+        "complete_set",
         "log_completed_exercise_summary",
         "unknown",
     ]
