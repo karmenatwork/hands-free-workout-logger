@@ -40,7 +40,7 @@ def get_session(session_id: int, db: Session = Depends(get_db)) -> WorkoutSessio
     "/{session_id}/events",
     response_model=SessionEventResult,
 )
-def create_session_event(
+def add_session_event(
     session_id: int, payload: ParseWorkoutRequest, db: Session = Depends(get_db)
 ) -> SessionEventResult:
     try:
