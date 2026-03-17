@@ -31,11 +31,15 @@ def test_session_event_creates_workout_set(tmp_path) -> None:
     )
 
     assert response.status_code == 200
-    assert response.json()["exercise_name"] == "Squat"
-    assert response.json()["set_number"] == 1
-    assert response.json()["target_reps"] == 10
-    assert response.json()["actual_reps"] is None
-    assert response.json()["created_from_text"] is True
+    assert response.json()["message"] == "Created 1 set"
+    assert response.json()["parsed_event"]["intent"] == "log_set_plan"
+    assert response.json()["updated_set"] is None
+    assert len(response.json()["created_sets"]) == 1
+    assert response.json()["created_sets"][0]["exercise_name"] == "Squat"
+    assert response.json()["created_sets"][0]["set_number"] == 1
+    assert response.json()["created_sets"][0]["target_reps"] == 10
+    assert response.json()["created_sets"][0]["actual_reps"] is None
+    assert response.json()["created_sets"][0]["created_from_text"] is True
 
 
 def test_session_event_completion_updates_latest_incomplete_set(tmp_path) -> None:
@@ -79,8 +83,11 @@ def test_session_event_completion_updates_latest_incomplete_set(tmp_path) -> Non
     )
 
     assert response.status_code == 200
-    assert response.json()["id"] == incomplete_set_id
-    assert response.json()["actual_reps"] == 7
+    assert response.json()["message"] == "Updated last set"
+    assert response.json()["parsed_event"]["intent"] == "complete_set"
+    assert response.json()["created_sets"] == []
+    assert response.json()["updated_set"]["id"] == incomplete_set_id
+    assert response.json()["updated_set"]["actual_reps"] == 7
 
 
 def test_session_event_returns_conflict_when_no_incomplete_set_exists(tmp_path) -> None:
@@ -200,9 +207,13 @@ def test_completed_summary_expands_into_multiple_rows_and_exports(tmp_path) -> N
     )
 
     assert response.status_code == 200
-    assert response.json()["exercise_name"] == "Dumbbell Lateral Raise"
-    assert response.json()["set_number"] == 3
-    assert response.json()["actual_reps"] == 8
+    assert response.json()["message"] == "Logged 3 sets"
+    assert response.json()["parsed_event"]["intent"] == "log_completed_exercise_summary"
+    assert response.json()["updated_set"] is None
+    assert len(response.json()["created_sets"]) == 3
+    assert response.json()["created_sets"][-1]["exercise_name"] == "Dumbbell Lateral Raise"
+    assert response.json()["created_sets"][-1]["set_number"] == 3
+    assert response.json()["created_sets"][-1]["actual_reps"] == 8
 
     get_response = client.get(f"/api/sessions/{session_id}")
     assert get_response.status_code == 200
@@ -242,10 +253,14 @@ def test_repeated_summary_without_weight_expands_into_multiple_rows(tmp_path) ->
     )
 
     assert response.status_code == 200
-    assert response.json()["exercise_name"] == "Squat"
-    assert response.json()["set_number"] == 2
-    assert response.json()["weight"] is None
-    assert response.json()["actual_reps"] == 10
+    assert response.json()["message"] == "Logged 2 sets"
+    assert response.json()["parsed_event"]["intent"] == "log_completed_exercise_summary"
+    assert response.json()["updated_set"] is None
+    assert len(response.json()["created_sets"]) == 2
+    assert response.json()["created_sets"][-1]["exercise_name"] == "Squat"
+    assert response.json()["created_sets"][-1]["set_number"] == 2
+    assert response.json()["created_sets"][-1]["weight"] is None
+    assert response.json()["created_sets"][-1]["actual_reps"] == 10
 
     get_response = client.get(f"/api/sessions/{session_id}")
     assert get_response.status_code == 200

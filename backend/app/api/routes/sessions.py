@@ -3,7 +3,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db
-from backend.app.schemas.workout import ParseWorkoutRequest, WorkoutSetRead
+from backend.app.schemas.workout import ParseWorkoutRequest, SessionEventResult
 from backend.app.schemas.workout import WorkoutSessionCreate, WorkoutSessionRead
 from backend.app.services.session_event_service import (
     IncompleteSetNotFoundError,
@@ -38,11 +38,11 @@ def get_session(session_id: int, db: Session = Depends(get_db)) -> WorkoutSessio
 
 @router.post(
     "/{session_id}/events",
-    response_model=WorkoutSetRead,
+    response_model=SessionEventResult,
 )
 def create_session_event(
     session_id: int, payload: ParseWorkoutRequest, db: Session = Depends(get_db)
-) -> WorkoutSetRead:
+) -> SessionEventResult:
     try:
         return process_session_event(db, session_id, payload.text)
     except SessionNotFoundError as exc:

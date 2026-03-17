@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.models.workout_session import WorkoutSession
 from backend.app.models.workout_set import WorkoutSet
+from backend.app.schemas.workout import SessionEventResult
 from backend.app.services.workout_parser import parse_workout_text
 
 
@@ -22,7 +23,7 @@ class UnsupportedWorkoutEventError(Exception):
     pass
 
 
-def process_session_event(db: Session, session_id: int, text: str) -> WorkoutSet:
+def process_session_event(db: Session, session_id: int, text: str) -> SessionEventResult:
     session = db.get(WorkoutSession, session_id)
     if session is None:
         raise SessionNotFoundError
@@ -32,14 +33,31 @@ def process_session_event(db: Session, session_id: int, text: str) -> WorkoutSet
         raise UnsupportedWorkoutEventError
 
     if parsed.intent == "log_set_plan":
-        return _create_log_set_plan(db, session_id, parsed)
+        created_set = _create_log_set_plan(db, session_id, parsed)
+        return SessionEventResult(
+            parsed_event=parsed,
+            created_sets=[created_set],
+            updated_set=None,
+            message="Created 1 set",
+        )
 
     if parsed.intent == "log_completed_exercise_summary":
         created_sets = _create_completed_summary_sets(db, session_id, parsed)
-        return created_sets[-1]
+        return SessionEventResult(
+            parsed_event=parsed,
+            created_sets=created_sets,
+            updated_set=None,
+            message=f"Logged {len(created_sets)} sets",
+        )
 
     if parsed.intent == "complete_set":
-        return _complete_most_recent_set(db, session_id, parsed.actual_reps)
+        updated_set = _complete_most_recent_set(db, session_id, parsed.actual_reps)
+        return SessionEventResult(
+            parsed_event=parsed,
+            created_sets=[],
+            updated_set=updated_set,
+            message="Updated last set",
+        )
 
     raise UnsupportedWorkoutEventError
 
@@ -123,8 +141,8 @@ def _create_completed_summary_sets(
             set_number=next_set_number + index,
             weight=parsed_event.weight,
             weight_unit=parsed_event.weight_unit,
-            target_reps=parsed_event.target_reps,
-            actual_reps=parsed_event.actual_reps,
+            target_reps=parsed_event.reps_per_set,
+            actual_reps=parsed_event.reps_per_set,
             created_from_text=True,
         )
         db.add(workout_set)
