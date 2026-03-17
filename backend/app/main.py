@@ -7,10 +7,6 @@ from backend.app.api.router import api_router
 from backend.app.core.config import settings
 from backend.app.core.database import engine
 from backend.app.models.base import Base
-import backend.app.models.workout  # noqa: F401
-import backend.app.models.workout_session  # noqa: F401
-import backend.app.models.workout_set  # noqa: F401
-
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
