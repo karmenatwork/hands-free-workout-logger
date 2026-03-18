@@ -110,53 +110,6 @@ def test_session_event_returns_conflict_when_no_incomplete_set_exists(tmp_path) 
         "detail": "No incomplete set found to update for this session."
     }
 
-
-def test_session_event_returns_conflict_when_multiple_incomplete_sets_exist(
-    tmp_path,
-) -> None:
-    client, session_factory = _build_test_client(tmp_path / "ambiguous.db")
-
-    with session_factory() as db:
-        workout_session = WorkoutSession(title="Mixed Day")
-        db.add(workout_session)
-        db.commit()
-        db.refresh(workout_session)
-
-        first_incomplete_set = WorkoutSet(
-            session_id=workout_session.id,
-            exercise_name="Bench",
-            set_number=1,
-            weight=135.0,
-            weight_unit="lb",
-            target_reps=8,
-            actual_reps=None,
-            created_from_text=True,
-        )
-        second_incomplete_set = WorkoutSet(
-            session_id=workout_session.id,
-            exercise_name="Squat",
-            set_number=1,
-            weight=185.0,
-            weight_unit="lb",
-            target_reps=5,
-            actual_reps=None,
-            created_from_text=True,
-        )
-        db.add_all([first_incomplete_set, second_incomplete_set])
-        db.commit()
-        session_id = workout_session.id
-
-    response = client.post(
-        f"/api/sessions/{session_id}/events",
-        json={"text": "I got 7"},
-    )
-
-    assert response.status_code == 409
-    assert response.json() == {
-        "detail": "Multiple incomplete sets found; completion target is ambiguous."
-    }
-
-
 def test_session_export_returns_csv(tmp_path) -> None:
     client, session_factory = _build_test_client(tmp_path / "export.db")
 

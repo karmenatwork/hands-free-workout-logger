@@ -56,11 +56,6 @@ def add_session_event(
             status_code=status.HTTP_409_CONFLICT,
             detail="No incomplete set found to update for this session.",
         ) from exc
-    except AmbiguousIncompleteSetError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Multiple incomplete sets found; completion target is ambiguous.",
-        ) from exc
     except UnsupportedWorkoutEventError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
