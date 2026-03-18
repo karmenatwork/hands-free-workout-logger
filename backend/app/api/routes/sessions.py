@@ -6,7 +6,6 @@ from backend.app.core.database import get_db
 from backend.app.schemas.workout import ParseWorkoutRequest, SessionEventResult
 from backend.app.schemas.workout import WorkoutSessionCreate, WorkoutSessionRead
 from backend.app.services.session_event_service import (
-    AmbiguousIncompleteSetError,
     IncompleteSetNotFoundError,
     SessionNotFoundError,
     UnsupportedWorkoutEventError,

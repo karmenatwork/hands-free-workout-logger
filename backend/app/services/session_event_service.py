@@ -1,4 +1,5 @@
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 import csv
 from io import StringIO
 
@@ -19,13 +20,8 @@ class IncompleteSetNotFoundError(Exception):
     pass
 
 
-class AmbiguousIncompleteSetError(Exception):
-    pass
-
-
 class UnsupportedWorkoutEventError(Exception):
     pass
-
 
 def process_session_event(db: Session, session_id: int, text: str) -> SessionEventResult:
     session = db.get(WorkoutSession, session_id)
@@ -110,11 +106,36 @@ def export_session_sets_csv(db: Session, session_id: int) -> str:
     return output.getvalue()
 
 
+def _build_event_base_timestamp(
+    *,
+    relative_date: str | None,
+    explicit_time: time | None = None,
+    now: datetime | None = None,
+) -> datetime:
+    local_now = now or datetime.now(ZoneInfo("America/Los_Angeles"))
+
+    local_event_time = local_now
+    if relative_date == "yesterday":
+        local_event_time = local_event_time - timedelta(days=1)
+
+    resolved_time = explicit_time or local_event_time.timetz()
+    local_event_time = local_event_time.replace(
+        hour=resolved_time.hour,
+        minute=resolved_time.minute,
+        second=resolved_time.second,
+        microsecond=resolved_time.microsecond,
+    )
+
+    return local_event_time.astimezone(timezone.utc)
+
+
 def _create_log_set_plan(db: Session, session_id: int, parsed_event) -> WorkoutSet:
     exercise_name = parsed_event.exercise_name
     next_set_number = _get_next_set_number(db, session_id, exercise_name)
+    timestamp = _build_event_base_timestamp(relative_date=None)
     workout_set = WorkoutSet(
         session_id=session_id,
+        timestamp=timestamp,
         exercise_name=exercise_name,
         set_number=next_set_number,
         weight=parsed_event.weight,
@@ -132,8 +153,10 @@ def _create_log_set_plan(db: Session, session_id: int, parsed_event) -> WorkoutS
 def _create_completed_summary_sets(
     db: Session, session_id: int, parsed_event
 ) -> list[WorkoutSet]:
-    resolved_date = _resolve_relative_date(parsed_event.relative_date)
-    base_timestamp = datetime.combine(resolved_date, time(hour=12, minute=0))
+    base_timestamp = _build_event_base_timestamp(
+        relative_date=parsed_event.relative_date,
+        explicit_time=None,
+    )
     next_set_number = _get_next_set_number(db, session_id, parsed_event.exercise_name)
     workout_sets: list[WorkoutSet] = []
 
@@ -190,9 +213,3 @@ def _get_next_set_number(db: Session, session_id: int, exercise_name: str | None
     )
     current_max = db.scalar(statement)
     return 1 if current_max is None else int(current_max) + 1
-
-
-def _resolve_relative_date(relative_date: str | None) -> date:
-    if relative_date == "yesterday":
-        return date.today() - timedelta(days=1)
-    return date.today()

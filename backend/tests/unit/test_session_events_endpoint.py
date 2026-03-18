@@ -1,6 +1,8 @@
 from pathlib import Path
 import sys
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -13,7 +15,27 @@ from backend.app.main import app
 from backend.app.models.base import Base
 from backend.app.models.workout_session import WorkoutSession
 from backend.app.models.workout_set import WorkoutSet
+from backend.app.services.session_event_service import _build_event_base_timestamp
 
+
+def _stored_timestamp(value: datetime) -> datetime:
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def test_build_event_base_timestamp_uses_yesterday_with_current_local_time() -> None:
+    now = datetime(2026, 3, 24, 11, 39, tzinfo=ZoneInfo("America/Los_Angeles"))
+
+    result = _build_event_base_timestamp(relative_date="yesterday", now=now)
+
+    assert result == datetime(2026, 3, 23, 18, 39, tzinfo=timezone.utc)
+
+
+def test_build_event_base_timestamp_uses_current_local_time_for_live_events() -> None:
+    now = datetime(2026, 3, 24, 11, 39, tzinfo=ZoneInfo("America/Los_Angeles"))
+
+    result = _build_event_base_timestamp(relative_date=None, now=now)
+
+    assert result == datetime(2026, 3, 24, 18, 39, tzinfo=timezone.utc)
 
 def test_session_event_creates_workout_set(tmp_path) -> None:
     client, session_factory = _build_test_client(tmp_path / "create.db")
@@ -110,6 +132,64 @@ def test_session_event_returns_conflict_when_no_incomplete_set_exists(tmp_path) 
         "detail": "No incomplete set found to update for this session."
     }
 
+
+def test_session_event_completion_updates_newest_incomplete_set(tmp_path) -> None:
+    client, session_factory = _build_test_client(tmp_path / "newest-incomplete.db")
+
+    with session_factory() as db:
+        workout_session = WorkoutSession(title="Mixed Day")
+        db.add(workout_session)
+        db.commit()
+        db.refresh(workout_session)
+
+        older_incomplete_set = WorkoutSet(
+            session_id=workout_session.id,
+            timestamp=datetime(2026, 3, 24, 18, 0, tzinfo=timezone.utc),
+            exercise_name="Bench",
+            set_number=1,
+            weight=135.0,
+            weight_unit="lb",
+            target_reps=8,
+            actual_reps=None,
+            created_from_text=True,
+        )
+        newer_incomplete_set = WorkoutSet(
+            session_id=workout_session.id,
+            timestamp=datetime(2026, 3, 24, 18, 5, tzinfo=timezone.utc),
+            exercise_name="Squat",
+            set_number=1,
+            weight=185.0,
+            weight_unit="lb",
+            target_reps=5,
+            actual_reps=None,
+            created_from_text=True,
+        )
+        db.add_all([older_incomplete_set, newer_incomplete_set])
+        db.commit()
+        db.refresh(older_incomplete_set)
+        db.refresh(newer_incomplete_set)
+        session_id = workout_session.id
+        older_incomplete_set_id = older_incomplete_set.id
+        newer_incomplete_set_id = newer_incomplete_set.id
+
+    response = client.post(
+        f"/api/sessions/{session_id}/events",
+        json={"text": "I got 7"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["updated_set"]["id"] == newer_incomplete_set_id
+    assert response.json()["updated_set"]["actual_reps"] == 7
+
+    with session_factory() as db:
+        older_incomplete_set = db.get(WorkoutSet, older_incomplete_set_id)
+        newer_incomplete_set = db.get(WorkoutSet, newer_incomplete_set_id)
+
+    assert older_incomplete_set is not None
+    assert newer_incomplete_set is not None
+    assert older_incomplete_set.actual_reps is None
+    assert newer_incomplete_set.actual_reps == 7
+
 def test_session_export_returns_csv(tmp_path) -> None:
     client, session_factory = _build_test_client(tmp_path / "export.db")
 
@@ -198,12 +278,17 @@ def test_completed_summary_expands_into_multiple_rows_and_exports(tmp_path) -> N
         db.refresh(workout_session)
         session_id = workout_session.id
 
-    response = client.post(
-        f"/api/sessions/{session_id}/events",
-        json={
-            "text": "Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds"
-        },
-    )
+    base_timestamp = datetime(2026, 3, 23, 18, 39, tzinfo=timezone.utc)
+    with patch(
+        "backend.app.services.session_event_service._build_event_base_timestamp",
+        return_value=base_timestamp,
+    ):
+        response = client.post(
+            f"/api/sessions/{session_id}/events",
+            json={
+                "text": "Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds"
+            },
+        )
 
     assert response.status_code == 200
     assert response.json()["message"] == "Logged 3 sets"
@@ -222,18 +307,25 @@ def test_completed_summary_expands_into_multiple_rows_and_exports(tmp_path) -> N
     assert all(item["actual_reps"] == 8 for item in get_response.json()["sets"])
     assert all(item["weight"] == 15.0 for item in get_response.json()["sets"])
 
-    expected_date = (date.today() - timedelta(days=1)).isoformat()
+    with session_factory() as db:
+        created_sets = (
+            db.query(WorkoutSet)
+            .filter(WorkoutSet.session_id == session_id)
+            .order_by(WorkoutSet.timestamp.asc(), WorkoutSet.id.asc())
+            .all()
+        )
+
+    assert len(created_sets) == 3
+    assert created_sets[0].timestamp == _stored_timestamp(base_timestamp)
+    assert created_sets[1].timestamp == _stored_timestamp(base_timestamp + timedelta(minutes=1))
+    assert created_sets[2].timestamp == _stored_timestamp(base_timestamp + timedelta(minutes=2))
+
     csv_response = client.get(f"/api/sessions/{session_id}/export.csv")
     assert csv_response.status_code == 200
     assert csv_response.text.count("Dumbbell Lateral Raise") == 3
-    assert (
-        f"{expected_date},12:00:00,Dumbbell Lateral Raise,1,15.0,lb,8,8"
-        in csv_response.text
-    )
-    assert (
-        f"{expected_date},12:02:00,Dumbbell Lateral Raise,3,15.0,lb,8,8"
-        in csv_response.text
-    )
+    assert "2026-03-23,18:39:00,Dumbbell Lateral Raise,1,15.0,lb,8,8" in csv_response.text
+    assert "2026-03-23,18:40:00,Dumbbell Lateral Raise,2,15.0,lb,8,8" in csv_response.text
+    assert "2026-03-23,18:41:00,Dumbbell Lateral Raise,3,15.0,lb,8,8" in csv_response.text
 
 
 def test_repeated_summary_without_weight_expands_into_multiple_rows(tmp_path) -> None:
@@ -246,10 +338,16 @@ def test_repeated_summary_without_weight_expands_into_multiple_rows(tmp_path) ->
         db.refresh(workout_session)
         session_id = workout_session.id
 
-    response = client.post(
-        f"/api/sessions/{session_id}/events",
-        json={"text": "2 Squats, 10 reps each"},
-    )
+    base_timestamp = datetime(2026, 3, 24, 18, 39, tzinfo=timezone.utc)
+
+    with patch(
+        "backend.app.services.session_event_service._build_event_base_timestamp",
+        return_value=base_timestamp,
+    ):
+        response = client.post(
+            f"/api/sessions/{session_id}/events",
+            json={"text": "2 Squats, 10 reps each"},
+        )
 
     assert response.status_code == 200
     assert response.json()["message"] == "Logged 2 sets"
@@ -269,11 +367,10 @@ def test_repeated_summary_without_weight_expands_into_multiple_rows(tmp_path) ->
     assert all(item["weight"] is None for item in get_response.json()["sets"])
     assert all(item["actual_reps"] == 10 for item in get_response.json()["sets"])
 
-    expected_date = date.today().isoformat()
     csv_response = client.get(f"/api/sessions/{session_id}/export.csv")
     assert csv_response.status_code == 200
-    assert f"{expected_date},12:00:00,Squat,1,,,10,10" in csv_response.text
-    assert f"{expected_date},12:01:00,Squat,2,,,10,10" in csv_response.text
+    assert "2026-03-24,18:39:00,Squat,1,,,10,10" in csv_response.text
+    assert "2026-03-24,18:40:00,Squat,2,,,10,10" in csv_response.text
 
 
 def _build_test_client(database_path: Path):
