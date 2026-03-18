@@ -19,6 +19,10 @@ class IncompleteSetNotFoundError(Exception):
     pass
 
 
+class AmbiguousIncompleteSetError(Exception):
+    pass
+
+
 class UnsupportedWorkoutEventError(Exception):
     pass
 
@@ -165,9 +169,13 @@ def _complete_most_recent_set(
         )
         .order_by(WorkoutSet.timestamp.desc(), WorkoutSet.id.desc())
     )
-    workout_set = db.scalars(statement).first()
-    if workout_set is None:
+    incomplete_sets = list(db.scalars(statement.limit(2)))
+    if not incomplete_sets:
         raise IncompleteSetNotFoundError
+    if len(incomplete_sets) > 1:
+        raise AmbiguousIncompleteSetError
+
+    workout_set = incomplete_sets[0]
 
     workout_set.actual_reps = actual_reps
     db.commit()

@@ -6,6 +6,7 @@ from backend.app.core.database import get_db
 from backend.app.schemas.workout import ParseWorkoutRequest, SessionEventResult
 from backend.app.schemas.workout import WorkoutSessionCreate, WorkoutSessionRead
 from backend.app.services.session_event_service import (
+    AmbiguousIncompleteSetError,
     IncompleteSetNotFoundError,
     SessionNotFoundError,
     UnsupportedWorkoutEventError,
@@ -54,6 +55,11 @@ def add_session_event(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="No incomplete set found to update for this session.",
+        ) from exc
+    except AmbiguousIncompleteSetError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Multiple incomplete sets found; completion target is ambiguous.",
         ) from exc
     except UnsupportedWorkoutEventError as exc:
         raise HTTPException(

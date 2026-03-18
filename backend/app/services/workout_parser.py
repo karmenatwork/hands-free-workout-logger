@@ -123,12 +123,15 @@ def _extract_summary_fields(text: str) -> dict | None:
         if not exercise_name:
             return None
 
+        weight = numbers[2] if _contains_weight_unit(lowered_text) and len(numbers) >= 3 else None
+        weight_unit = _extract_weight_unit(lowered_text) if weight is not None else None
+
         return _build_summary_fields(
             exercise_name=exercise_name,
             set_count=numbers[0],
             reps_per_set=numbers[1],
-            weight=None,
-            weight_unit=None,
+            weight=weight,
+            weight_unit=weight_unit,
             relative_date=None,
             singularize_exercise=True,
         )

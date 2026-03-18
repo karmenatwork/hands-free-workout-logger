@@ -69,6 +69,32 @@ def test_parse_repeated_completed_summary_without_weight() -> None:
     assert result.intent == "log_completed_exercise_summary"
 
 
+def test_parse_count_first_summary_for_lateral_raises() -> None:
+    result = parse_workout_text("3 lateral raises, 12 reps each")
+
+    assert result.relative_date is None
+    assert result.exercise_name == "Lateral Raise"
+    assert result.set_count == 3
+    assert result.reps_per_set == 12
+    assert result.weight is None
+    assert result.weight_unit is None
+    assert result.intent == "log_completed_exercise_summary"
+
+
+def test_parse_count_first_summary_with_weight() -> None:
+    result = parse_workout_text("4 dumbbell curls, 8 reps each, 20 pounds")
+
+    assert result.relative_date is None
+    assert result.exercise_name == "Dumbbell Curl"
+    assert result.set_count == 4
+    assert result.reps_per_set == 8
+    assert result.weight == 20.0
+    assert result.weight_unit == "lb"
+    assert result.target_reps == 8
+    assert result.actual_reps == 8
+    assert result.intent == "log_completed_exercise_summary"
+
+
 def test_parse_completed_summary_with_looser_rule_based_phrase() -> None:
     result = parse_workout_text(
         "Yesterday I did dumbbell lateral raise 3 sets 8 reps 15 pounds"
