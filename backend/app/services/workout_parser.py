@@ -15,6 +15,7 @@ COMPLETE_SET_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+
 def parse_workout_text(text: str) -> ParsedWorkoutEvent:
     normalized_text = normalize_workout_text(text)
     intent = detect_intent(normalized_text)
@@ -26,8 +27,7 @@ def normalize_workout_text(text: str) -> str:
 
 
 def detect_intent(text: str) -> str:
-    lowered_text = text.lower()
-    if _looks_like_completed_exercise_summary(lowered_text):
+    if _looks_like_completed_exercise_summary(text):
         return "log_completed_exercise_summary"
     if _looks_like_complete_set(text):
         return "complete_set"

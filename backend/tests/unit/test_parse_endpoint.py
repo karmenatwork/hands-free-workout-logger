@@ -77,6 +77,20 @@ def test_parse_endpoint_supports_repeated_summary_without_weight() -> None:
     assert response.json()["exercise_name"] == "Squat"
     assert response.json()["weight"] is None
 
+
+def test_parse_endpoint_supports_yesterday_summary_without_weight() -> None:
+    response = client.post(
+        "/api/workouts/parse",
+        json={"text": "Yesterday I did squats for 3 sets of 8"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["intent"] == "log_completed_exercise_summary"
+    assert response.json()["set_count"] == 3
+    assert response.json()["exercise_name"] == "Squats"
+    assert response.json()["weight"] is None
+
+
 def test_parse_endpoint_rejects_incomplete_summary_without_reps() -> None:
     response = client.post("/api/workouts/parse", json={"text": "I did squats for 3 sets"})
 

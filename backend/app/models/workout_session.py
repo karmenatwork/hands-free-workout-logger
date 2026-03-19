@@ -4,8 +4,6 @@ from sqlalchemy import DateTime, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.models.base import Base
-from backend.app.models.workout_set import WorkoutSet
-
 
 class WorkoutSession(Base):
     __tablename__ = "workout_sessions"

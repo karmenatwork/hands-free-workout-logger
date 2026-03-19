@@ -77,7 +77,7 @@ def test_parse_repeated_completed_summary_without_weight() -> None:
     assert result.weight_unit is None
     assert result.target_reps == 8
     assert result.actual_reps == 8
-    assert result.intent == "log_completed_exercise_summary" 
+    assert result.intent == "log_completed_exercise_summary"
 
 
 def test_parse_count_first_summary_for_lateral_raises() -> None:
@@ -129,6 +129,14 @@ def test_parse_repeated_summary_without_comma() -> None:
     assert result.weight is None
     assert result.intent == "log_completed_exercise_summary"
 
+def test_parse_incomplete_summary_without_reps_returns_unknown() -> None:
+    result = parse_workout_text("I did squats for 3 sets")
+
+    assert result.intent == "unknown"
+    assert result.exercise_name is None
+    assert result.set_count is None
+    assert result.reps_per_set is None
+
 
 def test_parse_unknown_text() -> None:
     result = parse_workout_text("This is not a supported workout phrase")
@@ -144,10 +152,16 @@ def test_parse_unknown_text() -> None:
 def test_detect_intent_for_supported_inputs() -> None:
     assert detect_intent("Squat, 100 pounds for 10") == "log_set_plan"
     assert detect_intent("I got 8") == "complete_set"
+    assert detect_intent("done 8") == "unknown"
+    assert detect_intent("completed 8") == "unknown"
     assert (
         detect_intent(
             "Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds"
         )
+        == "log_completed_exercise_summary"
+    )
+    assert (
+        detect_intent("Yesterday I did squats for 3 sets of 8")
         == "log_completed_exercise_summary"
     )
     assert detect_intent("2 Squats, 10 reps each") == "log_completed_exercise_summary"
