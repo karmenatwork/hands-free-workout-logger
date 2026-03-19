@@ -33,7 +33,7 @@ def process_session_event(db: Session, session_id: int, text: str) -> SessionEve
         raise UnsupportedWorkoutEventError
 
     if parsed.intent == "log_set_plan":
-        created_set = _create_log_set_plan(db, session_id, parsed)
+        created_set = _create_log_set_plan(db, session, parsed)
         return SessionEventResult(
             parsed_event=parsed,
             created_sets=[created_set],
@@ -42,7 +42,7 @@ def process_session_event(db: Session, session_id: int, text: str) -> SessionEve
         )
 
     if parsed.intent == "log_completed_exercise_summary":
-        created_sets = _create_completed_summary_sets(db, session_id, parsed)
+        created_sets = _create_completed_summary_sets(db, session, parsed)
         return SessionEventResult(
             parsed_event=parsed,
             created_sets=created_sets,
@@ -90,10 +90,14 @@ def export_session_sets_csv(db: Session, session_id: int) -> str:
     )
 
     for workout_set in workout_sets:
+        localized_timestamp = _localize_timestamp(
+            workout_set.timestamp,
+            user_timezone=session.user_timezone,
+        )
         writer.writerow(
             [
-                workout_set.timestamp.date().isoformat(),
-                workout_set.timestamp.time().isoformat(timespec="seconds"),
+                localized_timestamp.date().isoformat(),
+                localized_timestamp.time().isoformat(timespec="seconds"),
                 workout_set.exercise_name,
                 workout_set.set_number,
                 workout_set.weight,
@@ -108,11 +112,13 @@ def export_session_sets_csv(db: Session, session_id: int) -> str:
 
 def _build_event_base_timestamp(
     *,
+    user_timezone: str,
     relative_date: str | None,
     explicit_time: time | None = None,
     now: datetime | None = None,
 ) -> datetime:
-    local_now = now or datetime.now(ZoneInfo("America/Los_Angeles"))
+    timezone_info = ZoneInfo(user_timezone)
+    local_now = now.astimezone(timezone_info) if now is not None else datetime.now(timezone_info)
 
     local_event_time = local_now
     if relative_date == "yesterday":
@@ -129,12 +135,15 @@ def _build_event_base_timestamp(
     return local_event_time.astimezone(timezone.utc)
 
 
-def _create_log_set_plan(db: Session, session_id: int, parsed_event) -> WorkoutSet:
+def _create_log_set_plan(db: Session, session: WorkoutSession, parsed_event) -> WorkoutSet:
     exercise_name = parsed_event.exercise_name
-    next_set_number = _get_next_set_number(db, session_id, exercise_name)
-    timestamp = _build_event_base_timestamp(relative_date=None)
+    next_set_number = _get_next_set_number(db, session.id, exercise_name)
+    timestamp = _build_event_base_timestamp(
+        user_timezone=session.user_timezone,
+        relative_date=None,
+    )
     workout_set = WorkoutSet(
-        session_id=session_id,
+        session_id=session.id,
         timestamp=timestamp,
         exercise_name=exercise_name,
         set_number=next_set_number,
@@ -151,18 +160,19 @@ def _create_log_set_plan(db: Session, session_id: int, parsed_event) -> WorkoutS
 
 
 def _create_completed_summary_sets(
-    db: Session, session_id: int, parsed_event
+    db: Session, session: WorkoutSession, parsed_event
 ) -> list[WorkoutSet]:
     base_timestamp = _build_event_base_timestamp(
+        user_timezone=session.user_timezone,
         relative_date=parsed_event.relative_date,
         explicit_time=None,
     )
-    next_set_number = _get_next_set_number(db, session_id, parsed_event.exercise_name)
+    next_set_number = _get_next_set_number(db, session.id, parsed_event.exercise_name)
     workout_sets: list[WorkoutSet] = []
 
     for index in range(parsed_event.set_count or 0):
         workout_set = WorkoutSet(
-            session_id=session_id,
+            session_id=session.id,
             timestamp=base_timestamp + timedelta(minutes=index),
             exercise_name=parsed_event.exercise_name,
             set_number=next_set_number + index,
@@ -213,3 +223,10 @@ def _get_next_set_number(db: Session, session_id: int, exercise_name: str | None
     )
     current_max = db.scalar(statement)
     return 1 if current_max is None else int(current_max) + 1
+
+
+def _localize_timestamp(timestamp: datetime, *, user_timezone: str) -> datetime:
+    utc_timestamp = (
+        timestamp.replace(tzinfo=timezone.utc) if timestamp.tzinfo is None else timestamp.astimezone(timezone.utc)
+    )
+    return utc_timestamp.astimezone(ZoneInfo(user_timezone))

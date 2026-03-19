@@ -1,4 +1,5 @@
 from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from typing import Literal
 
@@ -46,10 +47,25 @@ class WorkoutSetRead(WorkoutSetBase):
 
 class WorkoutSessionBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=120)
+    user_timezone: str = Field(default="America/Los_Angeles", min_length=1, max_length=120)
     notes: str | None = None
 
+    @field_validator("user_timezone")
+    @classmethod
+    def validate_user_timezone(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("user_timezone must not be blank")
 
-class WorkoutSessionCreate(BaseModel):
+        try:
+            ZoneInfo(normalized)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError("user_timezone must be a valid IANA timezone") from exc
+
+        return normalized
+
+
+class WorkoutSessionCreate(WorkoutSessionBase):
     title: str = Field(default="Workout Session", min_length=1, max_length=120)
     notes: str | None = None
 

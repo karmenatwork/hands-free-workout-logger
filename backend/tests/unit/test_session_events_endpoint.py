@@ -25,7 +25,11 @@ def _stored_timestamp(value: datetime) -> datetime:
 def test_build_event_base_timestamp_uses_yesterday_with_current_local_time() -> None:
     now = datetime(2026, 3, 24, 11, 39, tzinfo=ZoneInfo("America/Los_Angeles"))
 
-    result = _build_event_base_timestamp(relative_date="yesterday", now=now)
+    result = _build_event_base_timestamp(
+        user_timezone="America/Los_Angeles",
+        relative_date="yesterday",
+        now=now,
+    )
 
     assert result == datetime(2026, 3, 23, 18, 39, tzinfo=timezone.utc)
 
@@ -33,7 +37,11 @@ def test_build_event_base_timestamp_uses_yesterday_with_current_local_time() -> 
 def test_build_event_base_timestamp_uses_current_local_time_for_live_events() -> None:
     now = datetime(2026, 3, 24, 11, 39, tzinfo=ZoneInfo("America/Los_Angeles"))
 
-    result = _build_event_base_timestamp(relative_date=None, now=now)
+    result = _build_event_base_timestamp(
+        user_timezone="America/Los_Angeles",
+        relative_date=None,
+        now=now,
+    )
 
     assert result == datetime(2026, 3, 24, 18, 39, tzinfo=timezone.utc)
 
@@ -41,7 +49,10 @@ def test_session_event_creates_workout_set(tmp_path) -> None:
     client, session_factory = _build_test_client(tmp_path / "create.db")
 
     with session_factory() as db:
-        workout_session = WorkoutSession(title="Leg Day")
+        workout_session = WorkoutSession(
+            title="Leg Day",
+            user_timezone="America/Los_Angeles",
+        )
         db.add(workout_session)
         db.commit()
         db.refresh(workout_session)
@@ -68,7 +79,10 @@ def test_session_event_completion_updates_latest_incomplete_set(tmp_path) -> Non
     client, session_factory = _build_test_client(tmp_path / "complete.db")
 
     with session_factory() as db:
-        workout_session = WorkoutSession(title="Push Day")
+        workout_session = WorkoutSession(
+            title="Push Day",
+            user_timezone="America/Los_Angeles",
+        )
         db.add(workout_session)
         db.commit()
         db.refresh(workout_session)
@@ -116,7 +130,10 @@ def test_session_event_returns_conflict_when_no_incomplete_set_exists(tmp_path) 
     client, session_factory = _build_test_client(tmp_path / "conflict.db")
 
     with session_factory() as db:
-        workout_session = WorkoutSession(title="Pull Day")
+        workout_session = WorkoutSession(
+            title="Pull Day",
+            user_timezone="America/Los_Angeles",
+        )
         db.add(workout_session)
         db.commit()
         db.refresh(workout_session)
@@ -137,7 +154,10 @@ def test_session_event_completion_updates_newest_incomplete_set(tmp_path) -> Non
     client, session_factory = _build_test_client(tmp_path / "newest-incomplete.db")
 
     with session_factory() as db:
-        workout_session = WorkoutSession(title="Mixed Day")
+        workout_session = WorkoutSession(
+            title="Mixed Day",
+            user_timezone="America/Los_Angeles",
+        )
         db.add(workout_session)
         db.commit()
         db.refresh(workout_session)
@@ -194,7 +214,10 @@ def test_session_export_returns_csv(tmp_path) -> None:
     client, session_factory = _build_test_client(tmp_path / "export.db")
 
     with session_factory() as db:
-        workout_session = WorkoutSession(title="Export Day")
+        workout_session = WorkoutSession(
+            title="Export Day",
+            user_timezone="America/Los_Angeles",
+        )
         db.add(workout_session)
         db.commit()
         db.refresh(workout_session)
@@ -245,6 +268,7 @@ def test_create_and_get_session_returns_logs(tmp_path) -> None:
     assert create_response.status_code == 201
     session_id = create_response.json()["id"]
     assert create_response.json()["title"] == "Leg Day"
+    assert create_response.json()["user_timezone"] == "America/Los_Angeles"
     assert create_response.json()["sets"] == []
 
     with session_factory() as db:
@@ -272,7 +296,10 @@ def test_completed_summary_expands_into_multiple_rows_and_exports(tmp_path) -> N
     client, session_factory = _build_test_client(tmp_path / "summary.db")
 
     with session_factory() as db:
-        workout_session = WorkoutSession(title="Summary Day")
+        workout_session = WorkoutSession(
+            title="Summary Day",
+            user_timezone="America/Los_Angeles",
+        )
         db.add(workout_session)
         db.commit()
         db.refresh(workout_session)
@@ -323,16 +350,19 @@ def test_completed_summary_expands_into_multiple_rows_and_exports(tmp_path) -> N
     csv_response = client.get(f"/api/sessions/{session_id}/export.csv")
     assert csv_response.status_code == 200
     assert csv_response.text.count("Dumbbell Lateral Raise") == 3
-    assert "2026-03-23,18:39:00,Dumbbell Lateral Raise,1,15.0,lb,8,8" in csv_response.text
-    assert "2026-03-23,18:40:00,Dumbbell Lateral Raise,2,15.0,lb,8,8" in csv_response.text
-    assert "2026-03-23,18:41:00,Dumbbell Lateral Raise,3,15.0,lb,8,8" in csv_response.text
+    assert "2026-03-23,11:39:00,Dumbbell Lateral Raise,1,15.0,lb,8,8" in csv_response.text
+    assert "2026-03-23,11:40:00,Dumbbell Lateral Raise,2,15.0,lb,8,8" in csv_response.text
+    assert "2026-03-23,11:41:00,Dumbbell Lateral Raise,3,15.0,lb,8,8" in csv_response.text
 
 
 def test_repeated_summary_without_weight_expands_into_multiple_rows(tmp_path) -> None:
     client, session_factory = _build_test_client(tmp_path / "repeat-summary.db")
 
     with session_factory() as db:
-        workout_session = WorkoutSession(title="Bodyweight Day")
+        workout_session = WorkoutSession(
+            title="Bodyweight Day",
+            user_timezone="America/Los_Angeles",
+        )
         db.add(workout_session)
         db.commit()
         db.refresh(workout_session)
@@ -369,8 +399,8 @@ def test_repeated_summary_without_weight_expands_into_multiple_rows(tmp_path) ->
 
     csv_response = client.get(f"/api/sessions/{session_id}/export.csv")
     assert csv_response.status_code == 200
-    assert "2026-03-24,18:39:00,Squat,1,,,10,10" in csv_response.text
-    assert "2026-03-24,18:40:00,Squat,2,,,10,10" in csv_response.text
+    assert "2026-03-24,11:39:00,Squat,1,,,10,10" in csv_response.text
+    assert "2026-03-24,11:40:00,Squat,2,,,10,10" in csv_response.text
 
 
 def _build_test_client(database_path: Path):
