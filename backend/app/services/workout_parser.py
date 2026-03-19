@@ -29,9 +29,9 @@ def detect_intent(text: str) -> str:
     lowered_text = text.lower()
     if _looks_like_completed_exercise_summary(lowered_text):
         return "log_completed_exercise_summary"
-    if _looks_like_complete_set(lowered_text):
+    if _looks_like_complete_set(text):
         return "complete_set"
-    if _looks_like_log_set_plan(lowered_text):
+    if _looks_like_log_set_plan(text):
         return "log_set_plan"
     return "unknown"
 
@@ -196,18 +196,6 @@ def _extract_summary_exercise_name(text: str, *, has_relative_prefix: bool) -> s
     return exercise_name or None
 
 
-def _looks_like_completed_exercise_summary(text: str) -> bool:
-    return (
-        (
-            "yesterday" in text
-            and "i did" in text
-            and "sets" in text
-            and _contains_weight_unit(text)
-        )
-        or ("each" in text and "reps" in text and any(character.isdigit() for character in text))
-    )
-
-
 def _normalize_exercise_name(exercise_name: str) -> str:
     normalized = exercise_name.strip().title()
     if normalized.endswith("s") and not normalized.endswith("ss"):
@@ -215,15 +203,14 @@ def _normalize_exercise_name(exercise_name: str) -> str:
     return normalized
 
 
-def _looks_like_complete_set(text: str) -> bool:
-    return (
-        ("got" in text or "done" in text or "completed" in text)
-        and any(character.isdigit() for character in text)
-    )
+def _looks_like_completed_exercise_summary(text: str) -> bool:
+    return _extract_summary_fields(text) is not None
 
+def _looks_like_complete_set(text: str) -> bool:
+    return COMPLETE_SET_PATTERN.match(text) is not None
 
 def _looks_like_log_set_plan(text: str) -> bool:
-    return " for " in text and any(character.isdigit() for character in text)
+    return LOG_SET_PLAN_WITH_EXERCISE_PATTERN.match(text) is not None
 
 
 def _contains_weight_unit(text: str) -> bool:

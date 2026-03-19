@@ -76,3 +76,14 @@ def test_parse_endpoint_supports_repeated_summary_without_weight() -> None:
     assert response.json()["set_count"] == 2
     assert response.json()["exercise_name"] == "Squat"
     assert response.json()["weight"] is None
+
+def test_parse_endpoint_rejects_incomplete_summary_without_reps() -> None:
+    response = client.post("/api/workouts/parse", json={"text": "I did squats for 3 sets"})
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "Unsupported workout text format. Try phrases like "
+        "'Squat, 100 pounds for 10', 'I got 8', or "
+        "'Yesterday I did dumbbell lateral raise for 3 sets of 8, 15 pounds', "
+        "or '2 Squats, 10 reps each'."
+    )
