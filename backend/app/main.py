@@ -5,12 +5,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.api.router import api_router
 from backend.app.core.config import settings
-from backend.app.core.database import engine
+from backend.app.core.database import engine, ensure_schema_compatibility
 from backend.app.models.base import Base
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    ensure_schema_compatibility(engine)
     yield
 
 
