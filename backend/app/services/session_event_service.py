@@ -80,6 +80,8 @@ def export_session_sets_csv(db: Session, session_id: int) -> str:
         [
             "date",
             "time",
+            "timezone",
+            "local_timestamp",
             "exercise_name",
             "set_number",
             "weight",
@@ -98,6 +100,8 @@ def export_session_sets_csv(db: Session, session_id: int) -> str:
             [
                 localized_timestamp.date().isoformat(),
                 localized_timestamp.time().isoformat(timespec="seconds"),
+                session.user_timezone,
+                localized_timestamp.isoformat(timespec="seconds"),
                 workout_set.exercise_name,
                 workout_set.set_number,
                 workout_set.weight,

@@ -47,7 +47,7 @@ class WorkoutSetRead(WorkoutSetBase):
 
 class WorkoutSessionBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=120)
-    user_timezone: str = Field(default="America/Los_Angeles", min_length=1, max_length=120)
+    user_timezone: str = Field(..., min_length=1, max_length=120)
     notes: str | None = None
 
     @field_validator("user_timezone")

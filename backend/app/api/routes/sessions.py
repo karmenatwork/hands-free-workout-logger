@@ -19,10 +19,9 @@ router = APIRouter()
 
 @router.post("", response_model=WorkoutSessionRead, status_code=status.HTTP_201_CREATED)
 def create_session(
-    payload: WorkoutSessionCreate | None = None, db: Session = Depends(get_db)
+    payload: WorkoutSessionCreate, db: Session = Depends(get_db)
 ) -> WorkoutSessionRead:
-    session_payload = payload or WorkoutSessionCreate()
-    return create_workout_session(db, session_payload)
+    return create_workout_session(db, payload)
 
 
 @router.get("/{session_id}", response_model=WorkoutSessionRead)

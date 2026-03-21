@@ -254,8 +254,9 @@ def test_session_export_returns_csv(tmp_path) -> None:
         f'attachment; filename="session-{session_id}-export.csv"'
     )
     assert response.text.startswith(
-        "date,time,exercise_name,set_number,weight,weight_unit,target_reps,actual_reps\n"
+        "date,time,timezone,local_timestamp,exercise_name,set_number,weight,weight_unit,target_reps,actual_reps\n"
     )
+    assert "America/Los_Angeles" in response.text
     assert "Squat,1,100.0,lb,10,10" in response.text
     assert "Squat,2,110.0,lb,8,7" in response.text
 
@@ -263,7 +264,13 @@ def test_session_export_returns_csv(tmp_path) -> None:
 def test_create_and_get_session_returns_logs(tmp_path) -> None:
     client, session_factory = _build_test_client(tmp_path / "session-detail.db")
 
-    create_response = client.post("/api/sessions", json={"title": "Leg Day"})
+    create_response = client.post(
+        "/api/sessions",
+        json={
+            "title": "Leg Day",
+            "user_timezone": "America/Los_Angeles",
+        },
+    )
 
     assert create_response.status_code == 201
     session_id = create_response.json()["id"]
@@ -290,6 +297,15 @@ def test_create_and_get_session_returns_logs(tmp_path) -> None:
     assert get_response.status_code == 200
     assert get_response.json()["id"] == session_id
     assert get_response.json()["sets"][0]["exercise_name"] == "Squat"
+
+
+def test_create_session_requires_user_timezone(tmp_path) -> None:
+    client, _session_factory = _build_test_client(tmp_path / "session-missing-timezone.db")
+
+    response = client.post("/api/sessions", json={"title": "Leg Day"})
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "user_timezone"]
 
 
 def test_completed_summary_expands_into_multiple_rows_and_exports(tmp_path) -> None:
@@ -350,9 +366,18 @@ def test_completed_summary_expands_into_multiple_rows_and_exports(tmp_path) -> N
     csv_response = client.get(f"/api/sessions/{session_id}/export.csv")
     assert csv_response.status_code == 200
     assert csv_response.text.count("Dumbbell Lateral Raise") == 3
-    assert "2026-03-23,11:39:00,Dumbbell Lateral Raise,1,15.0,lb,8,8" in csv_response.text
-    assert "2026-03-23,11:40:00,Dumbbell Lateral Raise,2,15.0,lb,8,8" in csv_response.text
-    assert "2026-03-23,11:41:00,Dumbbell Lateral Raise,3,15.0,lb,8,8" in csv_response.text
+    assert (
+        "2026-03-23,11:39:00,America/Los_Angeles,2026-03-23T11:39:00-07:00,"
+        "Dumbbell Lateral Raise,1,15.0,lb,8,8"
+    ) in csv_response.text
+    assert (
+        "2026-03-23,11:40:00,America/Los_Angeles,2026-03-23T11:40:00-07:00,"
+        "Dumbbell Lateral Raise,2,15.0,lb,8,8"
+    ) in csv_response.text
+    assert (
+        "2026-03-23,11:41:00,America/Los_Angeles,2026-03-23T11:41:00-07:00,"
+        "Dumbbell Lateral Raise,3,15.0,lb,8,8"
+    ) in csv_response.text
 
 
 def test_repeated_summary_without_weight_expands_into_multiple_rows(tmp_path) -> None:
@@ -399,8 +424,14 @@ def test_repeated_summary_without_weight_expands_into_multiple_rows(tmp_path) ->
 
     csv_response = client.get(f"/api/sessions/{session_id}/export.csv")
     assert csv_response.status_code == 200
-    assert "2026-03-24,11:39:00,Squat,1,,,10,10" in csv_response.text
-    assert "2026-03-24,11:40:00,Squat,2,,,10,10" in csv_response.text
+    assert (
+        "2026-03-24,11:39:00,America/Los_Angeles,2026-03-24T11:39:00-07:00,"
+        "Squat,1,,,10,10"
+    ) in csv_response.text
+    assert (
+        "2026-03-24,11:40:00,America/Los_Angeles,2026-03-24T11:40:00-07:00,"
+        "Squat,2,,,10,10"
+    ) in csv_response.text
 
 
 def _build_test_client(database_path: Path):
