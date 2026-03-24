@@ -1,3 +1,4 @@
+import SessionSetup from "@/components/session-setup";
 export default function Home() {
   return (
     <main className="min-h-screen px-4 py-10 text-foreground sm:px-6 lg:px-8">
@@ -17,73 +18,7 @@ export default function Home() {
           </div>
 
           <div className="grid gap-6 px-6 py-6 sm:px-8 lg:grid-cols-[1.1fr_0.9fr]">
-            <section className="space-y-6">
-              <div className="rounded-2xl border border-border bg-panel-strong p-5">
-                <div className="mb-4">
-                  <h2 className="text-lg font-semibold">Session Setup</h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Create a workout session before submitting events.
-                  </p>
-                </div>
-
-                <div className="space-y-4">
-                  <label className="block">
-                    <span className="mb-2 block text-sm font-medium text-muted-strong">
-                      Session Title
-                    </span>
-                    <input
-                      type="text"
-                      placeholder="Leg Day"
-                      className="w-full rounded-2xl border border-border bg-input px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-accent-soft"
-                    />
-                  </label>
-
-                  <button
-                    type="button"
-                    className="inline-flex items-center justify-center rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-white transition hover:bg-accent-soft"
-                  >
-                    Start Session
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-border bg-panel-strong p-5">
-                <div className="mb-4">
-                  <h2 className="text-lg font-semibold">Workout Event</h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Example: “Squat, 135 pounds for 8” or “I got 7”.
-                  </p>
-                </div>
-
-                <div className="space-y-4">
-                  <label className="block">
-                    <span className="mb-2 block text-sm font-medium text-muted-strong">
-                      Workout Message
-                    </span>
-                    <textarea
-                      rows={4}
-                      placeholder="Describe what you just did..."
-                      className="w-full resize-none rounded-2xl border border-border bg-input px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-accent-soft"
-                    />
-                  </label>
-
-                  <button
-                    type="button"
-                    className="inline-flex items-center justify-center rounded-2xl border border-border-strong bg-success px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-success-soft"
-                  >
-                    Submit
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-border bg-panel-strong p-5">
-                <h2 className="text-lg font-semibold">Latest Result</h2>
-                <p className="mt-3 rounded-2xl border border-dashed border-border px-4 py-3 text-sm text-muted">
-                  Event results will appear here after you submit a workout
-                  message.
-                </p>
-              </div>
-            </section>
+            <SessionSetup />
 
             <section className="space-y-6">
               <div className="rounded-2xl border border-border bg-panel-strong p-5">
